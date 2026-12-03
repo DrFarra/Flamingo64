@@ -63,9 +63,21 @@ requiere reiniciar Windows. Si el page file actual está en un HDD, la página *
 | Series X · 60+ nativo | 1440p | No | No | Sin límite | Ahorrar |
 | Series S · 30 seguro | 1080p | No | No | 30 fps | Ahorrar |
 
-El preset de Series X a 30 es el que se ve 1:1 con consola y el recomendado para el objetivo.
-El de 60+ mantiene el mismo perfil y quita el límite; es el intento de rendimiento, no una
-garantía. El de Series S baja a 1080p y es el que tiene más margen con 16 GB.
+El preset de Series X a 30 es el que busca la paridad visual con consola. El de 60+ mantiene el
+mismo perfil y quita el límite; es el intento de rendimiento, no una garantía. El de Series S
+baja a 1080p y es el que tiene más margen con 16 GB.
+
+### HUD y perfil 0.8.3.5
+
+El perfil incluido es el 0.8.3: el mundo se renderiza a 1440p, pero el HUD y los menús se dibujan
+a 1440p en vez del lienzo 4K de consola, así que se ven algo más grandes. El perfil 0.8.3.5
+mantiene el HUD a tamaño consola y añade `pipelines.bin` para compilar pipelines antes del primer
+arranque. Se distribuye aparte en el Discord de Foxhound (<https://discord.gg/MTtk4eYgBS>).
+
+Si lo consigues, copia `profile.toml`, `bcpack-tables.bin` y `pipelines.bin` en
+`%LOCALAPPDATA%\Flamingo64\Foxhound` o cárgalo desde **Perfil → Elegir otros archivos**. El
+launcher no sobrescribe los archivos existentes. Sin ese perfil, la paridad es 1:1 en el mundo,
+no en el HUD.
 
 ### Rendimiento medido por Foxhound
 

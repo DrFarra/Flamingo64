@@ -38,6 +38,9 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
   `fps_counter=on/off` y `stats=on/off` en `launcher.ini` (probado).
 - El page file se elige preferentemente en SSD (`MSFT_PhysicalDisk.MediaType`); la página
   Equipo muestra si está en SSD o avisa si está en HDD. Umbral unificado en 45 GB libres.
+- El cargador de perfil acepta `pipelines.bin` y avisa si falta `interface_canvas` o la lista
+  de pipelines. Así se puede usar el perfil 0.8.3.5 (HUD a tamaño consola) cuando el usuario lo
+  consiga, sin que el launcher lo sobrescriba.
 - README, requisitos y avisos reescritos para el launcher único, con las cifras reales de
   Foxhound (26 ms/frame, ~20 fps a 1440p DLSS Balanced en su equipo de 32 GB).
 - Release **v1.0.0** publicada en GitHub con `Flamingo64.exe` (68.618.752 bytes).
@@ -113,11 +116,15 @@ Start-Process .\dist\Flamingo64.exe
   VRAM y 32 GB de RAM), el perfil Series X a 1440p con DLSS Balanced dio unos **20 fps de
   mediana** y no mantuvo 30 en exteriores cargados. Con 16 GB avisa de paginación y tirones
   incluso en Series S. El preset de 30 a 1080p es el que tiene más margen.
-- El perfil oficial 0.8.3.5 con `interface_canvas` y `pipelines.bin` no está disponible; se
-  usa el perfil 0.8.3 validado.
+- El perfil oficial 0.8.3.5 con `interface_canvas` y `pipelines.bin` no está incluido; se usa
+  el perfil 0.8.3 validado. Con él, el mundo es 1:1 a 1440p pero el HUD se ve algo más grande.
+  El perfil 0.8.3.5 se distribuye aparte en el Discord de Foxhound; README y REQUISITOS
+  explican cómo copiarlo en `%LOCALAPPDATA%\Flamingo64\Foxhound` sin que el launcher lo
+  sobrescriba.
 - `--prepare` puede tardar 10–40 min y no se puede probar aquí.
-- Series X · 30 a 1440p es el preset por defecto y el que busca la paridad 1:1; no está
-  garantizado en todas las escenas con 16 GB. Series S · 30 a 1080p es el refugio.
+- Series X · 30 a 1440p es el preset por defecto y el que busca la paridad 1:1 en el mundo; no
+  está garantizado en todas las escenas con 16 GB y el HUD necesita el perfil 0.8.3.5. Series S ·
+  30 a 1080p es el refugio.
 
 ## Archivos clave
 - `src/Launcher/Ui.xaml` — interfaz.

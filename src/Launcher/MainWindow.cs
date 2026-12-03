@@ -72,7 +72,7 @@ namespace Flamingo64
             SourceInitialized += Window_SourceInitialized;
             Loaded += Window_Loaded;
             Closing += Window_Closing;
-            AppendLog("info", "Flamingo64 Launcher 1.0.1");
+            AppendLog("info", "Flamingo64 Launcher 1.0.2");
         }
 
         void LoadXaml()
@@ -471,9 +471,20 @@ namespace Flamingo64
             T("ProfileTablesIcon").Foreground = tablesOk ? _teal : _dim;
             string hash = ReadProfileHash();
             T("ProfileHashText").Text = string.IsNullOrEmpty(hash) ? Components.KnownBuildHash : hash;
-            if (!string.IsNullOrEmpty(hash) && hash != Components.KnownBuildHash)
+            if (!_demo && !string.IsNullOrEmpty(hash) && hash != Components.KnownBuildHash)
             {
                 T("ProfileWarning").Text = "Este perfil declara otra build. Foxhound usará sus roles y tablas, pero los parches de resolución, DLSS y frame rate pueden no aplicarse.";
+                T("ProfileWarning").Visibility = Visibility.Visible;
+            }
+            else if (!_demo && tomlOk && (!Components.ProfileHasCanvas || !Components.PipelinesReady))
+            {
+                string msg = "";
+                if (!Components.ProfileHasCanvas)
+                    msg += "El perfil no tiene interface_canvas: el HUD se verá algo más grande a 1440p. ";
+                if (!Components.PipelinesReady)
+                    msg += "No incluye pipelines.bin: el primer arranque compilará pipelines sobre la marcha. ";
+                msg += "El perfil 0.8.3.5 corrige ambas cosas; cárgalo aquí si lo tienes.";
+                T("ProfileWarning").Text = msg;
                 T("ProfileWarning").Visibility = Visibility.Visible;
             }
             else T("ProfileWarning").Visibility = Visibility.Collapsed;
@@ -573,7 +584,7 @@ namespace Flamingo64
             if (page == "system") { title = "Equipo"; subtitle = "Hardware, memoria y compatibilidad."; }
             else if (page == "game") { title = "Juego"; subtitle = "La carpeta y la build que se van a ejecutar."; }
             else if (page == "components") { title = "Componentes"; subtitle = "Foxhound, Streamline y el runtime de Direct3D 12."; }
-            else if (page == "profile") { title = "Perfil del título"; subtitle = "Los dos archivos que adaptan esta build a Foxhound."; }
+            else if (page == "profile") { title = "Perfil del título"; subtitle = "El perfil que adapta esta build a Foxhound."; }
             else if (page == "settings") { title = "Ajustes"; subtitle = "Preset, DLSS, memoria y caché."; }
             else if (page == "log") { title = "Registro"; subtitle = "Todo lo que hace el launcher y el runtime."; ScrollLogToEnd(); }
             T("PageTitle").Text = title;
@@ -1272,8 +1283,8 @@ namespace Flamingo64
         void BrowseProfile()
         {
             OpenFileDialog dlg = new OpenFileDialog();
-            dlg.Title = "Selecciona profile.toml y bcpack-tables.bin";
-            dlg.Filter = "Perfil de Foxhound|profile.toml;bcpack-tables.bin|Todos|*.*";
+            dlg.Title = "Selecciona profile.toml, bcpack-tables.bin y pipelines.bin (opcional)";
+            dlg.Filter = "Perfil de Foxhound|profile.toml;bcpack-tables.bin;pipelines.bin|Todos|*.*";
             dlg.Multiselect = true;
             if (dlg.ShowDialog(this) != true) return;
             InstallProfileFrom(dlg.FileNames);
@@ -1305,13 +1316,16 @@ namespace Flamingo64
                     {
                         string a = Path.Combine(p, "profile.toml");
                         string b = Path.Combine(p, "bcpack-tables.bin");
+                        string c = Path.Combine(p, "pipelines.bin");
                         if (File.Exists(a)) files.Add(a);
                         if (File.Exists(b)) files.Add(b);
+                        if (File.Exists(c)) files.Add(c);
                     }
                     else if (File.Exists(p)) files.Add(p);
                 }
                 string toml = files.FirstOrDefault(f => Path.GetFileName(f).Equals("profile.toml", StringComparison.OrdinalIgnoreCase));
                 string tables = files.FirstOrDefault(f => Path.GetFileName(f).Equals("bcpack-tables.bin", StringComparison.OrdinalIgnoreCase));
+                string pipes = files.FirstOrDefault(f => Path.GetFileName(f).Equals("pipelines.bin", StringComparison.OrdinalIgnoreCase));
                 if (toml == null && files.Count == 1)
                 {
                     string sibling = Path.Combine(Path.GetDirectoryName(files[0]), "profile.toml");
@@ -1322,14 +1336,19 @@ namespace Flamingo64
                     string sibling = Path.Combine(Path.GetDirectoryName(files[0]), "bcpack-tables.bin");
                     if (File.Exists(sibling)) tables = sibling;
                 }
+                if (pipes == null && toml != null)
+                {
+                    string sibling = Path.Combine(Path.GetDirectoryName(toml), "pipelines.bin");
+                    if (File.Exists(sibling)) pipes = sibling;
+                }
                 if (toml == null || tables == null)
                 {
-                    MessageBox.Show(this, "Selecciona los dos archivos: profile.toml y bcpack-tables.bin.\n\nSi vienen dentro de un RAR o ZIP, extráelos primero.", "Perfil", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(this, "Selecciona al menos dos archivos: profile.toml y bcpack-tables.bin.\n\nSi el perfil incluye pipelines.bin, añádelo también. Si vienen dentro de un RAR o ZIP, extráelos primero.", "Perfil", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
                 string hash = Components.ValidateProfile(toml);
                 Components.ValidateTables(tables);
-                Components.InstallProfile(toml, tables);
+                Components.InstallProfile(toml, tables, pipes);
                 _settings.LastProfileHash = hash;
                 _settings.Save();
                 UpdateUi();
@@ -1365,7 +1384,7 @@ namespace Flamingo64
                 {
                     InstallProfileFrom(new string[] { toml, tables });
                 }
-                else Toast("No encontré los dos archivos. Usa «Elegir archivos».", false);
+                else Toast("No encontré profile.toml y bcpack-tables.bin. Usa «Elegir archivos».", false);
             }
             catch (Exception ex)
             {

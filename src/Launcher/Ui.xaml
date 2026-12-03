@@ -507,7 +507,7 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <TextBlock Text="v1.0.1  ·  por DrFarra" Style="{StaticResource Tiny}" Margin="2,10,0,0"/>
+        <TextBlock Text="v1.0.2  ·  por DrFarra" Style="{StaticResource Tiny}" Margin="2,10,0,0"/>
       </StackPanel>
     </Grid>
   </Border>
@@ -1045,7 +1045,7 @@
             <Grid>
               <StackPanel>
                 <TextBlock Text="Archivos del perfil" Style="{StaticResource H2}"/>
-                <TextBlock Text="Dos archivos que adaptan esta build a Foxhound: resolución, DLSS, luz y texturas BCPack. Vienen incluidos y se instalan solos." Style="{StaticResource Small}" Margin="0,3,0,0"/>
+                <TextBlock Text="El perfil que adapta esta build a Foxhound: resolución, DLSS, luz y texturas BCPack. Viene incluido y se instala solo. Si incluye pipelines.bin, también se copia." Style="{StaticResource Small}" Margin="0,3,0,0"/>
               </StackPanel>
               <Border x:Name="ProfileStatusPill" Background="{StaticResource AmberSoftBrush}" BorderBrush="#3A2E18" BorderThickness="1" CornerRadius="20" Padding="10,5" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <TextBlock x:Name="ProfileStatusText" Text="Faltan archivos" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource AmberBrush}"/>
@@ -1058,7 +1058,7 @@
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                   <TextBlock Text="&#xE8E5;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center"/>
                   <TextBlock x:Name="ProfileDropTitle" Text="Reemplazar el perfil (opcional)" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
-                  <TextBlock x:Name="ProfileDropDetail" Text="Ya vienen incluidos. Arrastra otros dos archivos solo si quieres cambiarlos." Style="{StaticResource Tiny}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                  <TextBlock x:Name="ProfileDropDetail" Text="Ya vienen incluidos. Arrastra profile.toml, bcpack-tables.bin y, si existe, pipelines.bin." Style="{StaticResource Tiny}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
                   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
                     <Button x:Name="ProfileBrowse" Content="Elegir otros archivos" Style="{StaticResource SecondaryButton}" Padding="14,7"/>
                     <Button x:Name="ProfileSearch" Content="Buscar en Descargas" Style="{StaticResource GhostButton}" Margin="6,0,0,0"/>
@@ -1102,7 +1102,7 @@
             <Border Style="{StaticResource Card}" Margin="0,12,0,0">
               <StackPanel>
                 <TextBlock Text="Perfil incluido con el launcher" Style="{StaticResource H3}"/>
-                <TextBlock Text="El launcher instala automáticamente profile.toml y bcpack-tables.bin, validados para la build 1.0.2.1. No hay que buscar nada ni descargar nada aparte. La zona de arriba solo sirve para reemplazarlos por otra versión." Style="{StaticResource Body}" Margin="0,5,0,0"/>
+                <TextBlock Text="El launcher instala automáticamente profile.toml y bcpack-tables.bin, validados para la build 1.0.2.1. Si el perfil trae pipelines.bin, lo copia para compilar pipelines antes del primer arranque. La zona de arriba sirve para reemplazarlos por otra versión." Style="{StaticResource Body}" Margin="0,5,0,0"/>
                 <Grid Margin="0,12,0,0">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -1133,11 +1133,11 @@
               <RadioButton x:Name="PresetC" GroupName="Preset" Style="{StaticResource PresetRadio}" Margin="0,0,5,0">
                 <StackPanel>
                   <Border Background="{StaticResource TealSoftBrush}" BorderBrush="#1D4A3E" BorderThickness="1" CornerRadius="20" Padding="7,3" HorizontalAlignment="Left">
-                    <TextBlock Text="1:1 CONSOLA" FontSize="8.5" FontWeight="SemiBold" Foreground="{StaticResource TealBrush}"/>
+                    <TextBlock Text="1440P NATIVO" FontSize="8.5" FontWeight="SemiBold" Foreground="{StaticResource TealBrush}"/>
                   </Border>
                   <TextBlock Text="Series X · 30 nativo" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,9,0,0"/>
                   <TextBlock Text="1440p · sin DLSS · 30 fps" Style="{StaticResource Tiny}" Margin="0,3,0,0"/>
-                  <TextBlock Text="Gráficos 1:1 con consola. 30 fps objetivo; si los 16 GB aprietan, usa Series S." Style="{StaticResource Small}" Margin="0,7,0,0"/>
+                  <TextBlock Text="Mundo 1:1 con consola. El HUD necesita el perfil 0.8.3.5; sin él se ve algo más grande." Style="{StaticResource Small}" Margin="0,7,0,0"/>
                 </StackPanel>
               </RadioButton>
               <RadioButton x:Name="PresetX" GroupName="Preset" Style="{StaticResource PresetRadio}" Margin="5,0,5,0">

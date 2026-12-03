@@ -56,8 +56,9 @@ Los tres presets por defecto son **nativos**. No usan DLSS, FSR ni frame generat
 | **Series S · 30 seguro** | 1080p | Ninguno | 30 fps | Ahorrar memoria |
 
 - **Series X · 30 nativo** es el preset recomendado para tu objetivo: perfil Series X a 1440p
-  nativo, 30 fps y sin trucos. Es el que se ve 1:1 con consola; si los 16 GB provocan tirones,
-  baja al de Series S.
+  nativo, 30 fps y sin trucos. El mundo se renderiza 1:1 con consola; con el perfil 0.8.3
+  incluido, el HUD y los menús se dibujan a 1440p y se ven algo más grandes (ver abajo). Si los
+  16 GB provocan tirones, baja al de Series S.
 - **Series X · 60+ nativo** mantiene el mismo perfil y quita el límite. Es el modo para buscar
   el máximo rendimiento, no una garantía de 60.
 - **Series S · 30 seguro** baja a 1080p y es el que tiene más margen para la paginación con
@@ -76,9 +77,21 @@ Foxhound avisa de paginación y tirones incluso en Series S.
 
 Tu 9800X3D y tu RTX 5070 son más rápidos que ese equipo de pruebas, y por eso el launcher
 mantiene el preset de 60+ como objetivo. Pero **no se puede prometer 60 fps**: el límite es el
-runtime, no la tarjeta. El preset de 1440p a 30 es el que se ve 1:1 con consola; el de 1080p a
-30 es el que tiene más margen si los 16 GB aprietan; el de 1440p sin límite es el intento de
-60, a costa de bajar de 30 en escenas cargadas.
+runtime, no la tarjeta. El preset de 1440p a 30 es el que se ve 1:1 con consola en el mundo (el
+HUD necesita el perfil 0.8.3.5); el de 1080p a 30 es el que tiene más margen si los 16 GB aprietan;
+el de 1440p sin límite es el intento de 60, a costa de bajar de 30 en escenas cargadas.
+
+### HUD y perfil 0.8.3.5
+
+El perfil incluido es el **0.8.3**. Foxhound 0.8.3.5 puede usar un perfil más nuevo que mantiene
+el HUD y los menús en el lienzo 4K de consola a 1440p y añade `pipelines.bin` para compilar los
+pipelines antes del primer arranque. Ese perfil no viene en el zip de Foxhound: se entrega aparte
+en su Discord (<https://discord.gg/MTtk4eYgBS>).
+
+Si lo consigues, copia sus tres archivos (`profile.toml`, `bcpack-tables.bin` y `pipelines.bin`)
+en `%LOCALAPPDATA%\Flamingo64\Foxhound` o cárgalo desde **Perfil → Elegir otros archivos**. El
+launcher respeta los archivos que ya existen y no los sobrescribe. Sin ese perfil, el mundo
+sigue siendo 1:1, pero el HUD se ve algo más grande.
 
 ### Cómo medir los FPS
 

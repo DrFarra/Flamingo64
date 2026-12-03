@@ -35,6 +35,7 @@ namespace Flamingo64
         public static string FoxhoundExe { get { return Path.Combine(Foxhound, "Foxhound.exe"); } }
         public static string VictoryExe { get { return Path.Combine(Foxhound, "victory.exe"); } }
         public static string ProfileToml { get { return Path.Combine(Foxhound, "profile.toml"); } }
+        public static string PipelinesBin { get { return Path.Combine(Foxhound, "pipelines.bin"); } }
         public static string BcpackTables { get { return Path.Combine(Foxhound, "bcpack-tables.bin"); } }
         public static string Streamline { get { return Path.Combine(Foxhound, "streamline"); } }
         public static string StreamlineX64 { get { return Path.Combine(Streamline, "bin", "x64"); } }
@@ -891,6 +892,19 @@ namespace Flamingo64
         public static bool FoxhoundReady { get { return File.Exists(Paths.FoxhoundExe) && File.Exists(Paths.VictoryExe); } }
         public static bool StreamlineReady { get { return File.Exists(Paths.Interposer) && File.Exists(Path.Combine(Paths.StreamlineX64, "nvngx_dlss.dll")); } }
         public static bool ProfileReady { get { return File.Exists(Paths.ProfileToml) && File.Exists(Paths.BcpackTables); } }
+        public static bool PipelinesReady { get { return File.Exists(Paths.PipelinesBin); } }
+        public static bool ProfileHasCanvas
+        {
+            get
+            {
+                try
+                {
+                    return File.Exists(Paths.ProfileToml) &&
+                        File.ReadAllText(Paths.ProfileToml).IndexOf("interface_canvas", StringComparison.OrdinalIgnoreCase) >= 0;
+                }
+                catch { return false; }
+            }
+        }
         public static bool D3D12Ready { get { return File.Exists(Path.Combine(Paths.D3D12, "D3D12Core.dll")); } }
 
         public static string FoxhoundVersion
@@ -993,13 +1007,23 @@ namespace Flamingo64
                 throw new InvalidDataException("bcpack-tables.bin tiene un tamaño inesperado (" + len + " bytes).");
         }
 
-        public static void InstallProfile(string toml, string tables)
+        public static void InstallProfile(string toml, string tables, string pipelines)
         {
             ValidateProfile(toml);
             ValidateTables(tables);
             Directory.CreateDirectory(Paths.Foxhound);
             File.Copy(toml, Paths.ProfileToml, true);
             File.Copy(tables, Paths.BcpackTables, true);
+            if (!string.IsNullOrEmpty(pipelines) && File.Exists(pipelines))
+            {
+                File.Copy(pipelines, Paths.PipelinesBin, true);
+                Log.Info("Lista de pipelines instalada: " + Paths.PipelinesBin);
+            }
+            else if (File.Exists(Paths.PipelinesBin))
+            {
+                File.Delete(Paths.PipelinesBin);
+                Log.Info("Perfil sin pipelines.bin: se eliminó la lista anterior.");
+            }
             Log.Info("Perfil instalado: " + Paths.ProfileToml);
         }
 
@@ -1374,7 +1398,7 @@ namespace Flamingo64
         public static string Build(SysInfo sys, GameInfo game, LauncherSettings s)
         {
             StringBuilder b = new StringBuilder();
-            b.AppendLine("Flamingo64 Launcher 1.0.1");
+            b.AppendLine("Flamingo64 Launcher 1.0.2");
             b.AppendLine("Generado: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             b.AppendLine();
             if (sys != null)
