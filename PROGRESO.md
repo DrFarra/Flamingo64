@@ -1,7 +1,7 @@
 # PROGRESO — Flamingo64 Launcher
 
 > Estado durable del proyecto. Actualizar al terminar cada sesión.
-> Última actualización: 2026-12-03
+> Última actualización: 2026-12-03 (v1.0.6)
 
 ## Objetivo
 Publicar un único `Flamingo64.exe` que prepare y ejecute GTA VI build Xbox Series 1.0.2.1 en
@@ -69,6 +69,10 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
   GitHub y arrancado en modo demo correctamente.
 - Payload verificado desde el `.exe` final: 30 archivos reales + marcador `.payload`,
   136,5 MiB, `Foxhound.exe` con el hash esperado.
+- Release **v1.0.6** publicada: los switches de memoria se escriben en `extra` de
+  `launcher.ini` (Foxhound recrea el entorno de `victory.exe`), el modo 4 GB activa las
+  ventanas por tiles y `Preparar y jugar` exige 52 GB comprometibles o el modo 16+4
+  explícito. Asset verificado y arrancado en demo.
 
 ### Siguiente
 0. Si consigues el perfil 0.8.3.5, cárgalo en **Perfil → Elegir otros archivos** antes de
@@ -119,31 +123,49 @@ Start-Process .\dist\Flamingo64.exe
   (`VICTORY_FILE_PHYSICAL=1`): el laboratorio confirma que no suman commit.
 - Las ventanas por tiles (`VICTORY_WINDOWS_TILED=1`) son experimentales y se activan con
   el modo 4 GB o a mano en Ajustes. El modo seguro no las usa.
+- Los switches `VICTORY_*` se escriben en `extra` de `launcher.ini`: Foxhound recrea el
+  entorno de `victory.exe` y solo reenvía esas líneas. Se conservan los que el jugador
+  añada a mano.
 - `VICTORY_RESIDENCY_LIMITED=1` se fuerza con 32 GB o menos para que el motor use los
   presupuestos pequeños aunque la detección falle.
 - `launcher.ini` se escribe en `%LOCALAPPDATA%\foxhound\launcher.ini`; para pruebas existe
   `FLAMINGO64_FOXHOUND_INI`.
 - El payload se extrae en `%LOCALAPPDATA%\Flamingo64` (override: `FLAMINGO64_HOME`).
-- La v1.0.5 compila `victory.exe` con `--profile dist` (LTO fat y `codegen-units=1`) y
+- La v1.0.5 compiló `victory.exe` con `--profile dist` (LTO fat y `codegen-units=1`) y
   `target-cpu=znver5`. El perfil `release` normal no lleva LTO; usarlo dejaba rendimiento
-  sobre la mesa. El binario exige AVX-512 (el 9800X3D lo tiene).
+  sobre la mesa. La v1.0.6 reutiliza ese mismo binario. Exige AVX-512 (el 9800X3D lo tiene).
 - Los tres cambios de E/S del archivo físico (preasignación, sin compresión, no indexado y
   prefetch de hasta 1 MiB) están documentados en `docs/PARCHE-VICTORY.md`, porque el fuente
   de Foxhound vive fuera del repo.
 
 ## Evidencia de verificación
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
-- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.5.
-- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.4.
+- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.6.
+- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.5.
+- Release v1.0.4: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.4.
 - Release v1.0.3: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.3.
 - Release v1.0.2: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.2.
 - Release v1.0.1: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.1.
 - Release v1.0.0: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
-- `dist/Flamingo64.exe`: 65,5 MB con payload embebido, versión 1.0.5.0.
+- `dist/Flamingo64.exe`: 68.644.352 bytes con payload embebido, versión 1.0.6.0.
 - **v1.0.5**: asset de 68.644.352 bytes, SHA-256
   `2AB9036EFF69AC3F05630217970883773A2A9F79E895855499C5329A94AAB6DE`, descargado de
   GitHub con el mismo tamaño, versión 1.0.5.0 y hash; arranca en modo demo
   (`artifacts/screenshots/release-1.0.5-downloaded.png`).
+- **v1.0.6**: asset de 68.644.352 bytes, SHA-256
+  `E5B8B4089ED6D97B51E8A758DE6F37362E533EE3EB047935D32EFAC76421FA2D`, descargado de
+  GitHub con el mismo tamaño, versión 1.0.6.0 y hash; arranca en modo demo
+  (`artifacts/screenshots/release-1.0.6-downloaded.png`).
+- Launcher **v1.0.6**: extracción limpia en `artifacts/test-extract-v106-final`: 30 archivos,
+  141.739.221 bytes, `.payload` = 2, `victory.exe` `60DC3819…3D3EB0`, `Foxhound.exe`
+  `67F7BD86…E291A` y perfil `921A8B44…550BA`.
+- Prueba de `extra` (`artifacts/test-extra-config.ps1`): 16 GB escribe archivo físico,
+  residencia limitada, tiles y mapa; 64 GB omite la residencia limitada; el switch manual
+  `VICTORY_CUSTOM=1` se conserva. Resultado: `TODO OK`.
+- Auditoría de tiles: `Shadow::drop` devuelve cada tile al pool (y desmapea si el buffer
+  sigue referenciado), `tilepool::put_back` libera los heaps vacíos dejando uno de repuesto
+  y `release_reserves` devuelve las reservas a los 10 s o al soltar la ventana. Sin fuga en
+  el código; el laboratorio ya había medido +15 MB de commit.
 - SHA-256 del `.exe` v1.0.2: `3B24F4DCDC6995C5D2F78C7367E6CF4327B27B47D3F4EB8DBB117F8297A4FCCB`.
 - SHA-256 del `.exe` v1.0.1: `3811B83B23C58EA9749770BDEBA2A1D4D1817814366D09E9FD2C74EC7A657A31`.
 - SHA-256 del `.exe` v1.0.0: `F95C948F45C00F97E76AC21F050B639CDB899C245C7BF29BFE12EF565948B20C`.
@@ -189,6 +211,10 @@ Start-Process .\dist\Flamingo64.exe
   `--prepare`. La validación de FPS y shaders queda pendiente en la RTX 5070.
 - El `victory.exe` de la v1.0.5 exige AVX-512; en este i5 termina con `0xC000001D`. Es
   esperado: el 9800X3D sí lo tiene. En un CPU sin AVX-512 hay que usar la v1.0.4.
+- El workflow con Rust 1.98.1 compila el runner, pero no reproduce byte a byte el binario
+  local: produce 12.111.872 bytes y SHA-256 `A61AA8DB…0B708F`, frente a los 12.091.392
+  bytes y `60DC3819…3D3EB0` embebidos. La v1.0.6 mantiene el `victory.exe` de la v1.0.5;
+  el binario del workflow no se ha ejecutado en la máquina objetivo.
 - El laboratorio demuestra el ahorro de commit de archivo y tiles, pero **no** demuestra
   que el juego completo quepa en 20 GB: los allocators y uploads privados de Foxhound
   siguen contando. El modo 4 GB debe probarse en la RTX 5070 con `VICTORY_MEMORY_MAP=1`.
