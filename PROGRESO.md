@@ -35,7 +35,7 @@ nativos a 1080p, sin DLSS ni frame generation; la meta es superar 60 fps nativos
 - README, requisitos y avisos reescritos para el launcher único.
 - Release **v1.0.0** publicada en GitHub con `Flamingo64.exe` (68.618.752 bytes).
 - Asset de la release descargado y verificado:
-  SHA-256 `F86330867B61E52BFE8296050AD5BD35D91BBED8E3B4535C87C8B0463B221C1D`.
+  SHA-256 `F95C948F45C00F97E76AC21F050B639CDB899C245C7BF29BFE12EF565948B20C`.
 - El `.exe` descargado de la release arranca y genera captura correctamente.
 
 ### Siguiente
@@ -81,7 +81,7 @@ Start-Process .\dist\Flamingo64.exe
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
 - Release: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
 - `dist/Flamingo64.exe`: 65,4 MB con payload embebido.
-- SHA-256 del `.exe` publicado: `F86330867B61E52BFE8296050AD5BD35D91BBED8E3B4535C87C8B0463B221C1D`.
+- SHA-256 del `.exe` publicado: `F95C948F45C00F97E76AC21F050B639CDB899C245C7BF29BFE12EF565948B20C`.
 - `Foxhound.exe` SHA-256: `67F7BD86701A588FD7DF55D333B9CB48776DAD85FB20CBC9618BA40C435E291A`.
 - `victory.exe` SHA-256: `3006CBDEB0541705CB13C814BCB8D2392E6A08E4EB273222EB3535DB2DD62968`.
 - Captura real: `artifacts/screenshots/live-ready.png` (juego detectado, componentes listos).

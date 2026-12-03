@@ -674,8 +674,7 @@ namespace Flamingo64
                         "¿Configurar un page file fijo de 40 GB en " + drive + "?\n" +
                         "Se pedirá permiso de administrador y hará falta reiniciar Windows.",
                         "Configurar memoria", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                    if (r == MessageBoxResult.Cancel) return;
-                    if (r == MessageBoxResult.Yes)
+                    if (r != MessageBoxResult.Yes) return;
                     {
                         string msg = "";
                         bool ok = false;
@@ -806,7 +805,7 @@ namespace Flamingo64
                 Toast("Falta el juego, Foxhound o el perfil.", false);
                 return false;
             }
-            ShowOverlay("Preparando shaders", "Foxhound está traduciendo unos 26.700 shaders y compilando pipelines. Puede tardar entre 10 y 40 minutos. No cierres el juego.", false);
+            ShowOverlay("Preparando shaders", "Foxhound está traduciendo unos 26.700 shaders y compilando pipelines. Puede tardar entre 10 y 40 minutos. No cierres el launcher.", false);
             SetOverlayLog("Iniciando Foxhound --prepare...");
             _cts = new CancellationTokenSource();
             int lastPercent = -1;
