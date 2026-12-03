@@ -51,10 +51,17 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
   page file en SSD. Asset de 68.623.872 bytes, SHA-256
   `3811B83B23C58EA9749770BDEBA2A1D4D1817814366D09E9FD2C74EC7A657A31`, descargado de
   GitHub y arrancado en modo demo correctamente.
+- Release **v1.0.2** publicada con la aclaración del HUD 1:1 y el cargador de perfil que
+  acepta `pipelines.bin`. Asset de 68.625.408 bytes, SHA-256
+  `3B24F4DCDC6995C5D2F78C7367E6CF4327B27B47D3F4EB8DBB117F8297A4FCCB`, descargado de
+  GitHub y arrancado en modo demo correctamente.
 - Payload verificado desde el `.exe` final: 30 archivos reales + marcador `.payload`,
   136,5 MiB, `Foxhound.exe` con el hash esperado.
 
 ### Siguiente
+0. Si consigues el perfil 0.8.3.5, cárgalo en **Perfil → Elegir otros archivos** antes de
+   medir: corrige el tamaño del HUD y añade la lista de pipelines. Sin él, el mundo es 1:1
+   pero el HUD se ve algo más grande.
 1. En la máquina objetivo (RTX 5070), ejecutar el flujo real: page file, `--prepare`,
    primer arranque y medir con el contador de FPS.
 2. Medir Series X · 30 (1440p), Series X · 60+ (1440p sin límite) y Series S · 30 (1080p) en
@@ -97,9 +104,11 @@ Start-Process .\dist\Flamingo64.exe
 
 ## Evidencia de verificación
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
-- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.1.
-- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
-- `dist/Flamingo64.exe`: 65,4 MB con payload embebido, versión 1.0.1.0.
+- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.2.
+- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.1.
+- Release v1.0.0: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
+- `dist/Flamingo64.exe`: 65,4 MB con payload embebido, versión 1.0.2.0.
+- SHA-256 del `.exe` v1.0.2: `3B24F4DCDC6995C5D2F78C7367E6CF4327B27B47D3F4EB8DBB117F8297A4FCCB`.
 - SHA-256 del `.exe` v1.0.1: `3811B83B23C58EA9749770BDEBA2A1D4D1817814366D09E9FD2C74EC7A657A31`.
 - SHA-256 del `.exe` v1.0.0: `F95C948F45C00F97E76AC21F050B639CDB899C245C7BF29BFE12EF565948B20C`.
 - `Foxhound.exe` SHA-256: `67F7BD86701A588FD7DF55D333B9CB48776DAD85FB20CBC9618BA40C435E291A`.
@@ -107,6 +116,7 @@ Start-Process .\dist\Flamingo64.exe
 - Captura real: `artifacts/screenshots/live-ready.png` (juego detectado, componentes listos).
 - La extracción de prueba usó `FLAMINGO64_HOME` dentro de `artifacts/` y no tocó `%LOCALAPPDATA%\Flamingo64` ni el `launcher.ini` real.
 - El `.exe` v1.0.1 descargado de la release genera `artifacts/screenshots/release-1.0.1-downloaded.png`.
+- El `.exe` v1.0.2 descargado de la release genera `artifacts/screenshots/release-1.0.2-downloaded.png`.
 
 ## Bloqueos / riesgos
 - Este PC de desarrollo tiene Intel UHD (SM 6.5): no puede ejecutar el juego ni completar
