@@ -507,7 +507,7 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <TextBlock Text="v1.0.2  ·  por DrFarra" Style="{StaticResource Tiny}" Margin="2,10,0,0"/>
+        <TextBlock Text="v1.0.3  ·  por DrFarra" Style="{StaticResource Tiny}" Margin="2,10,0,0"/>
       </StackPanel>
     </Grid>
   </Border>
@@ -810,6 +810,7 @@
                 </StackPanel>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                   <Button x:Name="SysPageAction" Content="Configurar 40 GB" Style="{StaticResource PrimaryButton}" Padding="14,8"/>
+                  <Button x:Name="SysPageSmallAction" Content="Configurar 4 GB (experimental)" Style="{StaticResource GhostButton}" Margin="0,4,0,0" FontSize="10"/>
                   <Button x:Name="SysPageOpen" Content="Abrir ajustes de Windows" Style="{StaticResource GhostButton}" Margin="0,4,0,0" FontSize="10"/>
                 </StackPanel>
               </Grid>
@@ -1198,6 +1199,16 @@
                   <RadioButton x:Name="MemNormal" GroupName="Mem" Style="{StaticResource PillRadio}" Content="Normal"/>
                   <RadioButton x:Name="MemSave" GroupName="Mem" Style="{StaticResource PillRadio}" Content="Ahorrar memoria (16 GB)"/>
                 </WrapPanel>
+                <TextBlock Text="MEMORIA DEL JUEGO (16 GB)" Style="{StaticResource Label}" Margin="0,8,0,6"/>
+                <WrapPanel>
+                  <RadioButton x:Name="TiledOff" GroupName="Tiled" Style="{StaticResource PillRadio}" Content="Ventanas normales"/>
+                  <RadioButton x:Name="TiledOn" GroupName="Tiled" Style="{StaticResource PillRadio}" Content="Ventanas por tiles (experimental)"/>
+                </WrapPanel>
+                <WrapPanel>
+                  <RadioButton x:Name="MemMapOff" GroupName="MemMap" Style="{StaticResource PillRadio}" Content="Mapa de memoria: off"/>
+                  <RadioButton x:Name="MemMapOn" GroupName="MemMap" Style="{StaticResource PillRadio}" Content="Mapa de memoria: on (diagnóstico)"/>
+                </WrapPanel>
+                <TextBlock Text="Las páginas físicas del título se guardan en un archivo temporal del SSD: ahorra 4,7-6 GB de commit. Los tiles solo usan memoria para las páginas usadas; son experimentales y pueden fallar en algunas escenas. El mapa escribe el desglose en el log una vez por minuto." Style="{StaticResource Tiny}" Margin="0,0,0,4" TextWrapping="Wrap"/>
                 <TextBlock Text="PREPARAR SHADERS" Style="{StaticResource Label}" Margin="0,8,0,6"/>
                 <WrapPanel>
                   <RadioButton x:Name="PrepYes" GroupName="Prep" Style="{StaticResource PillRadio}" Content="Antes del primer arranque (recomendado)"/>

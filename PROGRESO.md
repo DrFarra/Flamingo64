@@ -12,7 +12,8 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
 ## No-objetivos
 - No incluye el juego ni lo descarga.
 - No modifica el build del juego.
-- No exige 32 GB de RAM: el diseño es para 16 GB + page file de 40 GB.
+- No exige 32 GB de RAM: el diseño es para 16 GB. El modo seguro usa 40 GB de
+  page file; el modo 16 + 4 es experimental y se valida en la máquina objetivo.
 - No usa DLSS ni frame generation en los presets nativos.
 - No promete 60 fps en todas las escenas; el rendimiento real se mide en la máquina objetivo.
 
@@ -38,6 +39,17 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
   `fps_counter=on/off` y `stats=on/off` en `launcher.ini` (probado).
 - El page file se elige preferentemente en SSD (`MSFT_PhysicalDisk.MediaType`); la página
   Equipo muestra si está en SSD o avisa si está en HDD. Umbral unificado en 45 GB libres.
+- **Laboratorio de memoria** (`tools/MemoryLab`): mide commit real de memoria privada,
+  secciones de pagefile, secciones de archivo y ventanas por tiles. En 4 GiB: privada
+  +4.084 MB, pagefile +4.107 MB, archivo −9 MB (ruido), tiles +15 MB con 271 MB de working
+  set. Resultados y método en `docs/MEMORIA.md`; CSV en
+  `artifacts/memorylab/results-20261203-173755.csv`.
+- **Ahorro de memoria integrado**: `VICTORY_FILE_PHYSICAL=1` con carpeta en la caché del
+  SSD, `VICTORY_RESIDENCY_LIMITED=1` con 32 GB o menos, interruptor experimental de
+  `VICTORY_WINDOWS_TILED=1` y diagnóstico `VICTORY_MEMORY_MAP=1` en Ajustes.
+- **Page file de 4 GB**: opción explícita en Equipo. Al aceptarla, activa las ventanas por
+  tiles y avisa de que es experimental; el modo seguro de 40 GB sigue disponible. El
+  script ahora elimina page files de otras unidades para que el tamaño sea el elegido.
 - El cargador de perfil acepta `pipelines.bin` y avisa si falta `interface_canvas` o la lista
   de pipelines. Así se puede usar el perfil 0.8.3.5 (HUD a tamaño consola) cuando el usuario lo
   consiga, sin que el launcher lo sobrescriba.
@@ -62,8 +74,10 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
 0. Si consigues el perfil 0.8.3.5, cárgalo en **Perfil → Elegir otros archivos** antes de
    medir: corrige el tamaño del HUD y añade la lista de pipelines. Sin él, el mundo es 1:1
    pero el HUD se ve algo más grande.
-1. En la máquina objetivo (RTX 5070), ejecutar el flujo real: page file, `--prepare`,
-   primer arranque y medir con el contador de FPS.
+1. En la máquina objetivo (RTX 5070), ejecutar el flujo real: `--prepare`, primer arranque
+   con el page file actual y medir con el contador de FPS. Después repetir con 4 GB +
+   ventanas por tiles + `VICTORY_MEMORY_MAP=1`, anotar el pico de commit de las 7
+   categorías y comparar. Si aparece `Failed to allocate`, volver a 40 GB.
 2. Medir Series X · 30 (1440p), Series X · 60+ (1440p sin límite) y Series S · 30 (1080p) en
    una zona con tráfico y vegetación. Documentar mediana y mínimo, no impresiones.
 3. Si Series X · 30 baja de 30 de forma sostenida, dejar Series S 1080p como preset
@@ -97,17 +111,26 @@ Start-Process .\dist\Flamingo64.exe
 - Repo privado: el launcher embebe Foxhound, Streamline, perfil y tablas para que el usuario
   descargue un solo archivo.
 - Foxhound sigue siendo el runner; el launcher solo orquesta.
-- El page file se fija en 40960 MB y se configura con PowerShell elevado.
+- El page file tiene dos modos: **40 GB seguro** (por defecto) y **4 GB experimental**
+  (16 GB + 4 GB, activa tiles). Se configura con PowerShell elevado y elimina page files
+  de otras unidades para que el tamaño sea el elegido.
+- Las páginas físicas del título van siempre a un archivo temporal del SSD
+  (`VICTORY_FILE_PHYSICAL=1`): el laboratorio confirma que no suman commit.
+- Las ventanas por tiles (`VICTORY_WINDOWS_TILED=1`) son experimentales y se activan con
+  el modo 4 GB o a mano en Ajustes. El modo seguro no las usa.
+- `VICTORY_RESIDENCY_LIMITED=1` se fuerza con 32 GB o menos para que el motor use los
+  presupuestos pequeños aunque la detección falle.
 - `launcher.ini` se escribe en `%LOCALAPPDATA%\foxhound\launcher.ini`; para pruebas existe
   `FLAMINGO64_FOXHOUND_INI`.
 - El payload se extrae en `%LOCALAPPDATA%\Flamingo64` (override: `FLAMINGO64_HOME`).
 
 ## Evidencia de verificación
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
-- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.2.
-- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.1.
+- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.3.
+- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.2.
+- Release v1.0.1: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.1.
 - Release v1.0.0: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
-- `dist/Flamingo64.exe`: 65,4 MB con payload embebido, versión 1.0.2.0.
+- `dist/Flamingo64.exe`: 65,5 MB con payload embebido, versión 1.0.3.0.
 - SHA-256 del `.exe` v1.0.2: `3B24F4DCDC6995C5D2F78C7367E6CF4327B27B47D3F4EB8DBB117F8297A4FCCB`.
 - SHA-256 del `.exe` v1.0.1: `3811B83B23C58EA9749770BDEBA2A1D4D1817814366D09E9FD2C74EC7A657A31`.
 - SHA-256 del `.exe` v1.0.0: `F95C948F45C00F97E76AC21F050B639CDB899C245C7BF29BFE12EF565948B20C`.
@@ -117,10 +140,25 @@ Start-Process .\dist\Flamingo64.exe
 - La extracción de prueba usó `FLAMINGO64_HOME` dentro de `artifacts/` y no tocó `%LOCALAPPDATA%\Flamingo64` ni el `launcher.ini` real.
 - El `.exe` v1.0.1 descargado de la release genera `artifacts/screenshots/release-1.0.1-downloaded.png`.
 - El `.exe` v1.0.2 descargado de la release genera `artifacts/screenshots/release-1.0.2-downloaded.png`.
+- Laboratorio de memoria (2026-12-03): `MemoryLab.exe --full` con 4 GiB por prueba.
+  Privada +4.084,6 MB de commit; pagefile +4.107,2 MB; archivo −8,6 MB (ruido); archivo
+  sparse −1,6 MB; tiles +15,4 MB y 270,8 MB de working set. CSV:
+  `artifacts/memorylab/results-20261203-173755.csv`. Detalle en `docs/MEMORIA.md`.
+- **v1.0.3 compilada con payload**: 68.633.088 bytes, versión 1.0.3.0, SHA-256
+  `CA41D8550324A996244AFFC72E93626DE1FD8EE227715950467DD96F15056E62`.
+- Extracción de v1.0.3 en carpeta limpia: 31 archivos, 143.161.046 bytes (136,5 MiB);
+  `Foxhound.exe` `67F7BD86…E291A`; perfil `921A8B44…550BA`.
+- Ajustes nuevos verificados por roundtrip: `memory_tiled=1` y `memory_map=1` se guardan
+  y se releen. Capturas demo de Equipo y Ajustes en
+  `artifacts/screenshots/demo-system-v103b.png` y `demo-settings-v103b.png`; inicio en
+  `final-home-v103.png`.
 
 ## Bloqueos / riesgos
 - Este PC de desarrollo tiene Intel UHD (SM 6.5): no puede ejecutar el juego ni completar
   `--prepare`. La validación de FPS y shaders queda pendiente en la RTX 5070.
+- El laboratorio demuestra el ahorro de commit de archivo y tiles, pero **no** demuestra
+  que el juego completo quepa en 20 GB: los allocators y uploads privados de Foxhound
+  siguen contando. El modo 4 GB debe probarse en la RTX 5070 con `VICTORY_MEMORY_MAP=1`.
 - Foxhound 0.8.3.5 documenta unos **26 ms por frame** de coste de su capa en gameplay y
   recomienda 30 fps con 16 GB; el modo 60 es experimental. En su equipo de pruebas (12 GB de
   VRAM y 32 GB de RAM), el perfil Series X a 1440p con DLSS Balanced dio unos **20 fps de
@@ -143,4 +181,6 @@ Start-Process .\dist\Flamingo64.exe
 - `src/Launcher/Program.cs` — entrada, `--demo`, `--screenshot`.
 - `build.ps1` — compilación.
 - `tools/build-payload.ps1` — empaquetado con carpeta `Foxhound\` en la raíz.
+- `tools/MemoryLab/MemoryLab.cs` — banco de pruebas de commit, archivo y tiles.
+- `docs/MEMORIA.md` — método y resultados del laboratorio de memoria.
 - `dist/Flamingo64.exe` — salida (no versionada).

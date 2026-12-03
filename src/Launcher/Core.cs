@@ -113,6 +113,8 @@ namespace Flamingo64
         public string CacheDir = "";
         public bool FpsCounter = false;
         public bool Stats = false;
+        public bool MemoryTiled = false;
+        public bool MemoryMap = false;
         public bool AutoPrepare = true;
         public bool Prepared = false;
         public string PreparedStamp = "";
@@ -153,6 +155,8 @@ namespace Flamingo64
                         case "cache_dir": s.CacheDir = val; break;
                         case "fps_counter": s.FpsCounter = val == "1"; break;
                         case "stats": s.Stats = val == "1"; break;
+                        case "memory_tiled": s.MemoryTiled = val == "1"; break;
+                        case "memory_map": s.MemoryMap = val == "1"; break;
                         case "auto_prepare": s.AutoPrepare = val != "0"; break;
                         case "prepared": s.Prepared = val == "1"; break;
                         case "prepared_stamp": s.PreparedStamp = val; break;
@@ -185,6 +189,8 @@ namespace Flamingo64
                 map["cache_dir"] = CacheDir;
                 map["fps_counter"] = FpsCounter ? "1" : "0";
                 map["stats"] = Stats ? "1" : "0";
+                map["memory_tiled"] = MemoryTiled ? "1" : "0";
+                map["memory_map"] = MemoryMap ? "1" : "0";
                 map["auto_prepare"] = AutoPrepare ? "1" : "0";
                 map["prepared"] = Prepared ? "1" : "0";
                 map["prepared_stamp"] = PreparedStamp;
@@ -246,7 +252,13 @@ namespace Flamingo64
         public bool PageFileAutomatic;
         public bool PageFileOnSsd;
         public string PageFileDrive = "C:";
-        public bool PageFileOk { get { return CommitGb >= 52.0; } }
+        // Modo seguro oficial: 16 GB de RAM + 40 GB de page file.
+        public bool PageFileSafe { get { return CommitGb >= 52.0; } }
+        // Modo 16 GB + 4 GB: el mínimo para intentar el juego con las páginas
+        // físicas en archivo y las ventanas por tiles. Es experimental.
+        public bool PageFileSmall { get { return PageFileGb > 0 && PageFileGb <= 6.0; } }
+        public bool PageFileSmallOk { get { return PageFileSmall && CommitGb >= 19.5; } }
+        public bool PageFileOk { get { return CommitGb >= 19.5; } }
         public string GameDrive = "C:";
         public double GameFreeGb;
         public string HomeDrive = "C:";
@@ -1159,9 +1171,16 @@ namespace Flamingo64
     public static class PageFile
     {
         public const int SizeMb = 40960;
+        public const int SmallSizeMb = 4096;
         public const long MinFreeBytes = 45L * 1024 * 1024 * 1024;
+        public const long SmallMinFreeBytes = 8L * 1024 * 1024 * 1024;
 
         public static string ChooseDrive(SysInfo sys, GameInfo game)
+        {
+            return ChooseDrive(sys, game, MinFreeBytes);
+        }
+
+        public static string ChooseDrive(SysInfo sys, GameInfo game, long minFreeBytes)
         {
             List<string> candidates = new List<string>();
             if (!string.IsNullOrEmpty(sys.HomeDrive)) candidates.Add(sys.HomeDrive);
@@ -1179,7 +1198,7 @@ namespace Flamingo64
                 try
                 {
                     DriveInfo d = new DriveInfo(c);
-                    if (d.AvailableFreeSpace < MinFreeBytes) continue;
+                    if (d.AvailableFreeSpace < minFreeBytes) continue;
                     int media = MediaTypeOfDrive(c);
                     int rank = media == 4 ? 2 : 1;
                     double free = d.AvailableFreeSpace;
@@ -1239,14 +1258,20 @@ namespace Flamingo64
 
         public static bool Configure(string driveRoot, out string message)
         {
+            return Configure(driveRoot, SizeMb, out message);
+        }
+
+        public static bool Configure(string driveRoot, int sizeMb, out string message)
+        {
             message = "";
             try
             {
                 Paths.Ensure();
                 DriveInfo d = new DriveInfo(driveRoot);
-                if (d.AvailableFreeSpace < MinFreeBytes)
+                long minFree = sizeMb <= 8192 ? SmallMinFreeBytes : MinFreeBytes;
+                if (d.AvailableFreeSpace < minFree)
                 {
-                    message = "No hay 45 GB libres en " + driveRoot + ".";
+                    message = "No hay " + (minFree / 1073741824L) + " GB libres en " + driveRoot + ".";
                     return false;
                 }
                 string drive = driveRoot.TrimEnd('\\');
@@ -1263,8 +1288,9 @@ namespace Flamingo64
                 sb.AppendLine("  if ($cs.AutomaticManagedPagefile) { Set-CimInstance -InputObject $cs -Property @{AutomaticManagedPagefile=$false} }");
                 sb.AppendLine("  $name = $drive + 'pagefile.sys'");
                 sb.AppendLine("  $pf = Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -ieq $name }");
-                sb.AppendLine("  if ($pf) { Set-CimInstance -InputObject $pf -Property @{InitialSize=" + SizeMb + ";MaximumSize=" + SizeMb + "} }");
-                sb.AppendLine("  else { New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$name;InitialSize=" + SizeMb + ";MaximumSize=" + SizeMb + "} | Out-Null }");
+                sb.AppendLine("  if ($pf) { Set-CimInstance -InputObject $pf -Property @{InitialSize=" + sizeMb + ";MaximumSize=" + sizeMb + "} }");
+                sb.AppendLine("  else { New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$name;InitialSize=" + sizeMb + ";MaximumSize=" + sizeMb + "} | Out-Null }");
+                sb.AppendLine("  try { Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -ine $name } | Remove-CimInstance -ErrorAction SilentlyContinue } catch { }");
                 sb.AppendLine("  Set-Content -Path $result -Value 'OK' -Encoding ASCII");
                 sb.AppendLine("} catch {");
                 sb.AppendLine("  Set-Content -Path $result -Value ('ERROR: ' + $_.Exception.Message) -Encoding ASCII");
@@ -1288,7 +1314,7 @@ namespace Flamingo64
                     {
                         int media = MediaTypeOfDrive(driveRoot);
                         string kind = media == 4 ? "SSD" : (media == 3 ? "HDD" : "unidad");
-                        message = "Page file de 40 GB configurado en " + driveRoot + " (" + kind + "). Reinicia Windows para que se aplique.";
+                        message = "Page file de " + (sizeMb / 1024) + " GB configurado en " + driveRoot + " (" + kind + "). Reinicia Windows para que se aplique.";
                         if (media == 3)
                             message += " Aviso: está en un HDD; con 16 GB conviene moverlo a un SSD para evitar tirones.";
                         Log.Info(message);

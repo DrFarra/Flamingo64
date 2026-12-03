@@ -10,14 +10,21 @@ resume lo que necesita el equipo para que el launcher pueda dejar el juego listo
 | CPU | Ryzen 7 9800X3D (x64 con AVX2) | Sin AVX2, `victory.exe` no arranca. |
 | GPU | NVIDIA RTX 5070 12 GB | Necesita Shader Model 6.6 y mesh shaders. |
 | RAM | **16 GB** | Objetivo del proyecto. Foxhound recomienda 32 GB; el launcher compensa con page file. |
-| Page file | **40 GB en SSD** | RAM + page file = 56 GB comprometibles. |
-| Almacenamiento | Juego + 45 GB libres | Caché de shaders, pipelines y page file. |
+| Page file | **40 GB en SSD** (seguro) o **4 GB** (experimental) | 40 GB: 56 GB comprometibles. 4 GB: 20 GB, con páginas físicas en archivo y tiles. |
+| Almacenamiento | Juego + 45 GB libres (seguro) u 8 GB (4 GB) | Caché de shaders, pipelines y page file. |
 | Sistema | Windows 11 x64 | Windows 10 22H2 también, con el D3D12 incluido. |
 
 El diseño no exige ampliar a 32 GB, pero conviene saber lo que pasa: Foxhound retiene entre
-22 y 25 GB y una partida compromete unos 48 GB. Con 16 GB de RAM el page file aporta el resto,
-así que el juego no se cierra, pero **puede paginar y dar tirones**. Lo que no se puede
-negociar es que ese page file esté en un **SSD** y tenga 40 GB fijos.
+22 y 27 GB y una partida puede llegar a ~48 GB sin los ahorros nuevos. Con 16 GB de RAM el
+page file aporta el resto, así que el juego no se cierra, pero **puede paginar y dar tirones**.
+Lo que no se puede negociar es que ese page file esté en un **SSD**.
+
+El modo **16 GB + 4 GB** es experimental: usa `VICTORY_FILE_PHYSICAL=1` (las páginas físicas
+del título van a un archivo temporal del SSD) y `VICTORY_WINDOWS_TILED=1` (ventanas con tiles
+solo para las páginas usadas). El laboratorio `tools/MemoryLab` mide que 4 GiB de archivo
+añaden ~0 de commit frente a ~4,1 GB de pagefile, y que un rango de 4 GiB con 256 MiB usados
+aporta ~15 MB de commit. Aun así, la memoria privada de Foxhound (allocators, uploads) sigue
+contando; hay que probarlo en la RTX 5070 y volver a 40 GB si aparece `Failed to allocate`.
 
 ## Software
 
@@ -46,14 +53,16 @@ negociar es que ese page file esté en un **SSD** y tenga 40 GB fijos.
 
 | RAM | Page file | Total comprometible | Resultado |
 |---|---|---|---|
-| 16 GB | 40 GB fijo en SSD | 56 GB | Configuración objetivo: no se cierra, pero puede paginar. |
+| 16 GB | 40 GB fijo en SSD | 56 GB | **Modo seguro**: no se cierra, pero puede paginar. |
+| 16 GB | 4 GB fijo en SSD | 20 GB | **Experimental**: archivo + tiles; probar en la RTX 5070. |
 | 16 GB | 32 GB | 48 GB | Justo; puede fallar en escenas pesadas. |
 | 16 GB | Gestionado por Windows | Variable | Normalmente insuficiente. |
 | 32 GB | 20 GB | 52 GB | También sirve; menos paginación, pero no es el objetivo. |
 
-El launcher detecta el page file actual. Si no llega, ofrece configurar 40 GB en la unidad
-con más espacio libre, **prefiriendo un SSD**, y pide permisos de administrador. El cambio
-requiere reiniciar Windows. Si el page file actual está en un HDD, la página **Equipo** avisa.
+El launcher detecta el page file actual. Si no llega, ofrece configurar 40 GB (seguro) o
+4 GB (experimental) en la unidad con más espacio libre, **prefiriendo un SSD**, y pide
+permisos de administrador. El cambio requiere reiniciar Windows. Si el page file actual está
+en un HDD, la página **Equipo** avisa.
 
 ## Presets
 

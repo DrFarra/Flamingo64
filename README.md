@@ -21,13 +21,18 @@ runtime incluido, configura la memoria, prepara los shaders y lanza GTA VI.
 | RAM | **16 GB** |
 | Sistema | Windows 11 x64 |
 | Almacenamiento | SSD con el juego + 45 GB libres |
-| Page file | 40 GB en SSD (lo configura el launcher) |
+| Page file | 40 GB seguro en SSD; 4 GB experimental |
 
-El launcher está pensado para **16 GB**, no para 32. La clave es el page file: el juego y
-Foxhound retienen entre 22 y 25 GB, y una partida compromete unos 48 GB. Con 16 GB de RAM y
-40 GB de page file hay 56 GB comprometibles, suficientes para que el juego no se cierre; no
-eliminan la paginación. Por eso el page file debe estar en un **SSD** y conviene cerrar el
-navegador y las apps de fondo antes de jugar.
+El launcher está pensado para **16 GB**, no para 32. Foxhound retiene entre 22 y 27 GB y una
+partida puede llegar a ~48 GB sin los ahorros nuevos. El modo seguro usa 40 GB de page file
+(56 GB comprometibles); el modo **16 GB + 4 GB** es experimental y se apoya en dos ahorros:
+las páginas físicas del título van a un archivo temporal del SSD (`VICTORY_FILE_PHYSICAL`) y
+las ventanas usan tiles solo para las páginas usadas (`VICTORY_WINDOWS_TILED`). El laboratorio
+`tools/MemoryLab` confirma que 4 GiB respaldados por archivo añaden ~0 de commit frente a
+~4,1 GB de una sección de pagefile; los detalles están en `docs/MEMORIA.md`. Aun así, la
+memoria privada de Foxhound sigue contando: prueba el modo 4 GB en la RTX 5070 y vuelve al
+modo 40 GB si el juego se cierra con `Failed to allocate`. El page file debe estar en un
+**SSD** y conviene cerrar el navegador y las apps de fondo antes de jugar.
 
 ## Descarga y uso
 
@@ -125,10 +130,12 @@ le das permiso, el page file de Windows.
 - **GPU:** NVIDIA RTX 20/30/40/50, Radeon RX 6000+ o Intel Arc con Shader Model 6.6 y mesh
   shaders. Una GPU integrada Intel UHD no sirve.
 - **Driver NVIDIA:** 570 o superior para RTX 50.
-- **Memoria:** 16 GB de RAM + page file fijo de 40 GB **en SSD**. Foxhound recomienda 32 GB;
-  con 16 GB el page file es obligatorio y aun así puede haber paginación. El launcher elige
-  el SSD con más espacio libre y avisa si el page file actual está en un HDD.
-- **Espacio:** el juego más unos 45 GB libres para el page file de 40 GB y la caché.
+- **Memoria:** 16 GB de RAM + page file fijo de 40 GB **en SSD** (modo seguro) o 4 GB
+  (experimental, con ventanas por tiles). Foxhound recomienda 32 GB; con 16 GB el page file
+  es obligatorio y aun así puede haber paginación. El launcher elige el SSD con más espacio
+  libre y avisa si el page file actual está en un HDD.
+- **Espacio:** el juego más unos 45 GB libres para el modo seguro; el modo 4 GB necesita
+  unos 8 GB libres para el page file y la caché.
 - **Windows 10:** el launcher incluye `D3D12Core.dll`; en Windows 11 se usa el runtime del
   sistema.
 
@@ -149,9 +156,10 @@ cierre ni un congelamiento; el launcher muestra el progreso y el registro.
 | Síntoma | Causa probable | Solución |
 |---|---|---|
 | “GPU no compatible” | GPU sin Shader Model 6.6 | Usa la RTX 5070; no arranques con la integrada. |
-| “Memoria justa” | Page file pequeño | Pulsa **Configurar 40 GB** y reinicia. |
+| “Memoria justa” | Page file pequeño | Pulsa **Configurar 40 GB** (seguro) o **Configurar 4 GB** (experimental) y reinicia. |
 | Tirones al caminar o conducir | 16 GB paginando | Page file en SSD, cierra apps de fondo y prueba Series S 1080p. |
-| Se cierra al cargar la ciudad | RAM + page file insuficientes | Page file fijo de 40 GB en SSD. |
+| Se cierra al cargar la ciudad | RAM + page file insuficientes | Page file fijo de 40 GB en SSD; si probaste 4 GB, vuelve al modo seguro. |
+| `Failed to allocate` con 4 GB | La memoria privada del layer no cabe | Vuelve a 40 GB o desactiva las ventanas por tiles. |
 | Primer arranque muy lento | Shaders sin traducir | Espera; solo pasa la primera vez. |
 | DLSS no aparece | Streamline no instalado | Reinstala componentes; el preset nativo no lo necesita. |
 | El juego no arranca | Falta la carpeta o la build no es 1.0.2.1 | Revisa **Juego** y **Registro**. |
