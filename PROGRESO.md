@@ -133,12 +133,17 @@ Start-Process .\dist\Flamingo64.exe
 
 ## Evidencia de verificación
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
-- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.4.
-- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.3.
+- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.5.
+- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.4.
+- Release v1.0.3: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.3.
 - Release v1.0.2: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.2.
 - Release v1.0.1: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.1.
 - Release v1.0.0: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
-- `dist/Flamingo64.exe`: 65,5 MB con payload embebido, versión 1.0.4.0.
+- `dist/Flamingo64.exe`: 65,5 MB con payload embebido, versión 1.0.5.0.
+- **v1.0.5**: asset de 68.644.352 bytes, SHA-256
+  `2AB9036EFF69AC3F05630217970883773A2A9F79E895855499C5329A94AAB6DE`, descargado de
+  GitHub con el mismo tamaño, versión 1.0.5.0 y hash; arranca en modo demo
+  (`artifacts/screenshots/release-1.0.5-downloaded.png`).
 - SHA-256 del `.exe` v1.0.2: `3B24F4DCDC6995C5D2F78C7367E6CF4327B27B47D3F4EB8DBB117F8297A4FCCB`.
 - SHA-256 del `.exe` v1.0.1: `3811B83B23C58EA9749770BDEBA2A1D4D1817814366D09E9FD2C74EC7A657A31`.
 - SHA-256 del `.exe` v1.0.0: `F95C948F45C00F97E76AC21F050B639CDB899C245C7BF29BFE12EF565948B20C`.
@@ -182,6 +187,8 @@ Start-Process .\dist\Flamingo64.exe
 ## Bloqueos / riesgos
 - Este PC de desarrollo tiene Intel UHD (SM 6.5): no puede ejecutar el juego ni completar
   `--prepare`. La validación de FPS y shaders queda pendiente en la RTX 5070.
+- El `victory.exe` de la v1.0.5 exige AVX-512; en este i5 termina con `0xC000001D`. Es
+  esperado: el 9800X3D sí lo tiene. En un CPU sin AVX-512 hay que usar la v1.0.4.
 - El laboratorio demuestra el ahorro de commit de archivo y tiles, pero **no** demuestra
   que el juego completo quepa en 20 GB: los allocators y uploads privados de Foxhound
   siguen contando. El modo 4 GB debe probarse en la RTX 5070 con `VICTORY_MEMORY_MAP=1`.
