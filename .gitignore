@@ -1,0 +1,26 @@
+# Archivos del juego y material de terceros: nunca se suben
+Juego/
+Foxhound/
+Cache/
+streamline/
+*.zip
+*.rar
+*.7z
+profile.toml
+profile*.toml
+bcpack-tables.bin
+bcpack*.bin
+pipelines.bin
+
+# Cachés, logs y temporales
+*.log
+*.err
+*.tmp
+*.bak
+.vs/
+.vscode/
+artifacts/
+build/
+dist/
+obj/
+bin/

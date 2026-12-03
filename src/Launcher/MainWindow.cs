@@ -1,0 +1,1696 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using System.Xml;
+using Microsoft.Win32;
+using WinForms = System.Windows.Forms;
+
+namespace Flamingo64
+{
+    public class MainWindow : Window
+    {
+        Grid _root;
+        LauncherSettings _settings;
+        SysInfo _sys;
+        GameInfo _game;
+        bool _demo;
+        bool _busy;
+        bool _playing;
+        bool _loadingUi;
+        bool _screenshot;
+        string _page = "home";
+        CancellationTokenSource _cts;
+        DispatcherTimer _toastTimer;
+        Process _gameProcess;
+        RotateTransform _spin;
+
+        Brush _accent, _accentSoft, _teal, _tealSoft, _amber, _amberSoft, _red, _redSoft, _blue, _text, _muted, _dim, _border;
+        bool _demoFox = true, _demoStream = true, _demoProfile = true;
+
+        public MainWindow(bool demo)
+        {
+            _demo = demo;
+            Title = "Flamingo64 · Launcher";
+            Width = 1200;
+            Height = 800;
+            MinWidth = 1024;
+            MinHeight = 700;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Background = new SolidColorBrush(Color.FromRgb(10, 14, 19));
+            ResizeMode = ResizeMode.CanResize;
+            SnapsToDevicePixels = true;
+            UseLayoutRounding = true;
+
+            LoadXaml();
+            Content = _root;
+            LoadBrushes();
+            LoadWindowIcon();
+            Wire();
+            _settings = LauncherSettings.Load();
+            _toastTimer = new DispatcherTimer();
+            _toastTimer.Tick += ToastTimer_Tick;
+            Log.Added += OnLogAdded;
+            SourceInitialized += Window_SourceInitialized;
+            Loaded += Window_Loaded;
+            Closing += Window_Closing;
+            AppendLog("info", "Flamingo64 Launcher 1.0.0");
+        }
+
+        void LoadXaml()
+        {
+            Assembly asm = Assembly.GetExecutingAssembly();
+            using (Stream stream = asm.GetManifestResourceStream("Ui.xaml"))
+            {
+                if (stream == null) throw new InvalidOperationException("No se encontró la interfaz (Ui.xaml).");
+                using (XmlReader reader = XmlReader.Create(stream))
+                {
+                    _root = (Grid)XamlReader.Load(reader);
+                }
+            }
+            _spin = (RotateTransform)_root.FindName("OverlaySpin");
+        }
+
+        void LoadBrushes()
+        {
+            _accent = Res("AccentBrush");
+            _accentSoft = Res("AccentSoftBrush");
+            _teal = Res("TealBrush");
+            _tealSoft = Res("TealSoftBrush");
+            _amber = Res("AmberBrush");
+            _amberSoft = Res("AmberSoftBrush");
+            _red = Res("RedBrush");
+            _redSoft = Res("RedSoftBrush");
+            _blue = Res("BlueBrush");
+            _text = Res("TextBrush");
+            _muted = Res("MutedBrush");
+            _dim = Res("DimBrush");
+            _border = Res("BorderBrush");
+        }
+
+        Brush Res(string key) { return (Brush)_root.Resources[key]; }
+
+        void LoadWindowIcon()
+        {
+            try
+            {
+                using (System.Drawing.Icon icon = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location))
+                {
+                    if (icon != null) Icon = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                }
+            }
+            catch { }
+        }
+
+        TextBlock T(string name) { return (TextBlock)_root.FindName(name); }
+        Border Bdr(string name) { return (Border)_root.FindName(name); }
+        Button Btn(string name) { return (Button)_root.FindName(name); }
+        Grid Grd(string name) { return (Grid)_root.FindName(name); }
+        ProgressBar Prog(string name) { return (ProgressBar)_root.FindName(name); }
+        RadioButton Rad(string name) { return (RadioButton)_root.FindName(name); }
+        RichTextBox Rich(string name) { return (RichTextBox)_root.FindName(name); }
+
+        void Wire()
+        {
+            Btn("RefreshButton").Click += async delegate { await RefreshAllAsync(false); Toast("Equipo actualizado", true); };
+            Btn("HeroPlay").Click += async delegate { await HeroPlayAsync(); };
+            Btn("HeroComponents").Click += delegate { Navigate("components"); };
+            Btn("PrepareShadersButton").Click += async delegate { await PrepareShadersAsync(); };
+
+            Bdr("NavHome").MouseLeftButtonUp += delegate { Navigate("home"); };
+            Bdr("NavSystem").MouseLeftButtonUp += delegate { Navigate("system"); };
+            Bdr("NavGame").MouseLeftButtonUp += delegate { Navigate("game"); };
+            Bdr("NavComponents").MouseLeftButtonUp += delegate { Navigate("components"); };
+            Bdr("NavProfile").MouseLeftButtonUp += delegate { Navigate("profile"); };
+            Bdr("NavSettings").MouseLeftButtonUp += delegate { Navigate("settings"); };
+            Bdr("NavLog").MouseLeftButtonUp += delegate { Navigate("log"); };
+
+            Btn("StepGameAction").Click += delegate { ChooseGame(); };
+            Btn("StepFoxAction").Click += async delegate { await InstallFoxhoundAsync(); };
+            Btn("StepStreamAction").Click += async delegate { await InstallStreamlineAsync(); };
+            Btn("StepProfileAction").Click += delegate { Navigate("profile"); };
+            Btn("StepMemoryAction").Click += async delegate { await ConfigurePageFileAsync(); };
+
+            Btn("GameBrowse").Click += delegate { ChooseGame(); };
+            Btn("GameAuto").Click += async delegate { await AutoFindGameAsync(false); };
+            Btn("GameOpen").Click += delegate { OpenFolder(_settings.GameDir); };
+
+            Btn("FoxAction").Click += async delegate { await InstallFoxhoundAsync(); };
+            Btn("FoxFolder").Click += delegate { OpenFolder(Paths.Foxhound); };
+            Btn("StreamAction").Click += async delegate { await InstallStreamlineAsync(); };
+            Btn("StreamImport").Click += delegate { ImportStreamline(); };
+            Btn("D3D12Action").Click += async delegate { await InstallD3D12Async(); };
+            Btn("DownloadCancel").Click += delegate { CancelCurrent(); };
+
+            Btn("ProfileBrowse").Click += delegate { BrowseProfile(); };
+            Btn("ProfileSearch").Click += delegate { SearchProfile(); };
+            Bdr("ProfileDrop").DragOver += ProfileDrop_DragOver;
+            Bdr("ProfileDrop").DragLeave += delegate { Bdr("ProfileDrop").BorderBrush = _border; };
+            Bdr("ProfileDrop").Drop += ProfileDrop_Drop;
+
+            Btn("SysPageAction").Click += async delegate { await ConfigurePageFileAsync(); };
+            Btn("SysPageOpen").Click += delegate { OpenWindowsMemorySettings(); };
+            Btn("SysTestButton").Click += async delegate { await TestGpuAsync(); };
+
+            Btn("CacheChange").Click += delegate { ChangeCache(); };
+            Btn("OpenData").Click += delegate { OpenFolder(Paths.Home); };
+
+            Btn("LogCopy").Click += delegate { CopyDiagnostics(); };
+            Btn("LogOpenFolder").Click += delegate { OpenFolder(Paths.Logs); };
+            Btn("LogClear").Click += delegate { ClearLogView(); };
+
+            Btn("OverlayCancel").Click += delegate { CancelCurrent(); };
+            Btn("OverlayClose").Click += delegate { HideOverlay(); };
+
+            Rad("PresetS").Checked += delegate { if (!_loadingUi) ApplyPreset("s"); };
+            Rad("PresetX").Checked += delegate { if (!_loadingUi) ApplyPreset("x"); };
+            Rad("PresetCustom").Checked += delegate { if (!_loadingUi) ApplyPreset("custom"); };
+            Rad("Res1080").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Resolution = "1080"; }); };
+            Rad("Res1440").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Resolution = "1440"; }); };
+            Rad("DlssOff").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Dlss = "off"; }); };
+            Rad("DlssDlaa").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Dlss = "dlaa"; }); };
+            Rad("DlssQuality").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Dlss = "quality"; }); };
+            Rad("DlssBalanced").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Dlss = "balanced"; }); };
+            Rad("DlssPerformance").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Dlss = "performance"; }); };
+            Rad("DlssUltra").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Dlss = "ultraperformance"; }); };
+            Rad("FpsTitle").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Fps = "title"; }); };
+            Rad("Fps40").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Fps = "40"; }); };
+            Rad("Fps60").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Fps = "60"; }); };
+            Rad("FpsNone").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Fps = "none"; }); };
+            Rad("TexAuto").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Textures = "auto"; }); };
+            Rad("TexSharp").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Textures = "sharp"; }); };
+            Rad("TexOnDemand").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Textures = "ondemand"; }); };
+            Rad("MemNormal").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.PcMemory = "normal"; }); };
+            Rad("MemSave").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.PcMemory = "save"; }); };
+            Rad("PrepYes").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.AutoPrepare = true; }); };
+            Rad("PrepNo").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.AutoPrepare = false; }); };
+        }
+
+        void Window_SourceInitialized(object sender, EventArgs e)
+        {
+            try
+            {
+                IntPtr hwnd = new WindowInteropHelper(this).Handle;
+                int on = 1;
+                DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int));
+                int corner = 2;
+                DwmSetWindowAttribute(hwnd, 33, ref corner, sizeof(int));
+                int caption = 0x00130E0A;
+                DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int));
+                int text = 0x00F5EEE8;
+                DwmSetWindowAttribute(hwnd, 36, ref text, sizeof(int));
+            }
+            catch { }
+        }
+
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+        static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        async void Window_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (_demo)
+            {
+                if (!_screenshot) ApplyDemo();
+                return;
+            }
+            await InitAsync();
+        }
+
+        void Window_Closing(object sender, CancelEventArgs e)
+        {
+            try { if (_cts != null) _cts.Cancel(); } catch { }
+        }
+
+        async Task InitAsync()
+        {
+            Log.Info("Inicio del launcher");
+            try
+            {
+                if (Payload.NeedsExtract)
+                {
+                    ShowOverlay("Instalando componentes", "Extrayendo Foxhound, Streamline y el perfil incluido. Solo ocurre la primera vez.", true);
+                    _cts = new CancellationTokenSource();
+                    IProgress<PayloadProgress> progress = new Progress<PayloadProgress>(delegate(PayloadProgress p)
+                    {
+                        SetOverlayProgress(p.Percent, FormatBytes(p.Written) + " de " + FormatBytes(p.Total) + "  ·  " + p.Current);
+                    });
+                    await Task.Run(delegate { Payload.Extract(progress, _cts.Token); });
+                    FinishOverlay("Componentes instalados", "Foxhound, Streamline y el perfil están listos.", true);
+                    await Task.Delay(900);
+                    HideOverlay();
+                }
+                await RefreshAllAsync(true);
+                if (string.IsNullOrEmpty(_settings.GameDir) || _game == null || !_game.Valid)
+                {
+                    await AutoFindGameAsync(true);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                HideOverlay();
+                Toast("Instalación cancelada", false);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Inicio: " + ex);
+                FinishOverlay("No se pudo preparar", ex.Message, false);
+            }
+        }
+
+        async Task RefreshAllAsync(bool initial)
+        {
+            if (_demo) { ApplyDemo(); return; }
+            try
+            {
+                SetHeader("Comprobando", "info");
+                SysInfo sys = await Task.Run(delegate { return SysInfo.Detect(); });
+                _sys = sys;
+                _sys.SetGameDrive(_settings.GameDir);
+                _game = GameInfo.Inspect(_settings.GameDir);
+                LoadSettingsUi();
+                UpdateUi();
+                Log.Info("Equipo: " + _sys.WindowsName + " · " + _sys.GpuName + " · " + _sys.RamGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB RAM · " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles");
+                if (_game != null && _game.Valid)
+                    Log.Info("Juego: " + _game.Title + " " + _game.Version + " · " + (_game.TotalBytes / 1073741824.0).ToString("0.0", CultureInfo.InvariantCulture) + " GB");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Comprobación: " + ex);
+                Toast("No se pudo comprobar el equipo: " + ex.Message, false);
+            }
+        }
+
+        void UpdateUi()
+        {
+            if (_sys == null) return;
+            bool gameOk = _game != null && _game.Valid;
+            bool fox = FoxReady;
+            bool stream = StreamReady;
+            bool profile = ProfileReady;
+            bool memOk = _sys.PageFileOk;
+            bool gpuBlocked = _sys.GpuBlocked;
+            bool ready = gameOk && fox && stream && profile && memOk && !gpuBlocked;
+
+            if (_busy) SetHeader("Trabajando", "info");
+            else if (gpuBlocked) SetHeader("GPU no compatible", "bad");
+            else if (!gameOk) SetHeader("Falta el juego", "warn");
+            else if (!fox || !stream || !profile) SetHeader("Faltan componentes", "warn");
+            else if (!memOk) SetHeader("Memoria justa", "warn");
+            else if (_playing) SetHeader("Jugando", "info");
+            else if (ready) SetHeader("Listo para jugar", "ok");
+            else SetHeader("Revisar equipo", "warn");
+
+            T("SideStatus").Text = _busy ? "Trabajando" : gpuBlocked ? "GPU no compatible" : !gameOk ? "Falta el juego" : !fox || !stream || !profile ? "Faltan componentes" : !memOk ? "Memoria justa" : _playing ? "Jugando" : "Listo";
+            EllipseDot("SideDot", _busy || _playing ? "info" : gpuBlocked ? "bad" : ready ? "ok" : "warn");
+
+            if (gpuBlocked) T("HeroPlayText").Text = "VER EQUIPO";
+            else if (!gameOk) T("HeroPlayText").Text = "ELEGIR JUEGO";
+            else if (!fox || !stream) T("HeroPlayText").Text = "PREPARAR COMPONENTES";
+            else if (!profile) T("HeroPlayText").Text = "AÑADIR PERFIL";
+            else T("HeroPlayText").Text = "PREPARAR Y JUGAR";
+            Btn("HeroPlay").IsEnabled = !_busy;
+
+            if (gameOk)
+                T("HeroBuildText").Text = (_game.DeviceFamily.Length > 0 ? _game.DeviceFamily.ToUpperInvariant() : "XBOX SERIES") + "  ·  BUILD " + _game.Version;
+            else T("HeroBuildText").Text = "XBOX SERIES  ·  GTA VI";
+
+            SetStep("Game", gameOk
+                ? _game.Title + " " + _game.Version + " · " + (_game.TotalBytes / 1073741824.0).ToString("0.0", CultureInfo.InvariantCulture) + " GB"
+                : (string.IsNullOrEmpty(_settings.GameDir) ? "Sin carpeta seleccionada" : "Carpeta incompleta: faltan archivos"),
+                gameOk ? "Cambiar" : "Elegir", gameOk ? "ok" : "warn");
+
+            SetStep("Fox", fox
+                ? "v" + FoxVersion + " · runtime listo"
+                : "No instalado · incluido en el launcher",
+                fox ? "Reinstalar" : "Instalar", fox ? "ok" : "warn");
+
+            SetStep("Stream", stream
+                ? "v" + StreamVersion + " · Streamline listo"
+                : "No instalado · incluido en el launcher",
+                stream ? "Reinstalar" : "Instalar", stream ? "ok" : "warn");
+
+            SetStep("Profile", profile
+                ? "Incluido · build 1.0.2.1"
+                : "Faltan profile.toml y bcpack-tables.bin",
+                profile ? "Ver" : "Añadir", profile ? "ok" : "warn");
+
+            SetStep("Memory", memOk
+                ? _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles · OK"
+                : _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB · configura 40 GB de page file",
+                memOk ? "Revisar" : "Configurar", memOk ? "ok" : "warn");
+
+            T("StatGpu").Text = CleanGpu(_sys.GpuName);
+            T("StatGpuSub").Text = (_sys.GpuVramGb > 0 ? _sys.GpuVramGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB" : "VRAM ?") + (string.IsNullOrEmpty(_sys.GpuDriver) ? "" : " · driver " + _sys.GpuDriver);
+            T("StatRam").Text = _sys.RamGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB";
+            T("StatRamSub").Text = _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles";
+            T("StatPage").Text = _sys.PageFileGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB";
+            T("StatPageSub").Text = memOk ? "Suficiente" : "Insuficiente";
+            T("StatDisk").Text = _sys.GameFreeGb.ToString("0", CultureInfo.InvariantCulture) + " GB";
+            T("StatDiskSub").Text = _sys.GameDrive + " libre";
+
+            T("FirstRunText").Text = _settings.Prepared
+                ? "Shaders y pipelines preparados. El juego arrancará en segundos; si cambias la resolución o DLSS no hace falta repetirlo."
+                : "El juego traduce unos 26.700 shaders la primera vez. Puede tardar entre 10 y 40 minutos; los siguientes arranques son rápidos.";
+            Btn("PrepareShadersButton").IsEnabled = !_busy && gameOk && fox && profile;
+            Btn("PrepareShadersButton").Content = _settings.Prepared ? "Volver a preparar" : "Preparar shaders";
+
+            // Equipo
+            T("SysWindows").Text = _sys.WindowsName;
+            T("SysWindowsSub").Text = _sys.WindowsSub;
+            T("SysCpu").Text = _sys.CpuName;
+            T("SysCpuSub").Text = _sys.Cores + " núcleos · " + _sys.Threads + " hilos";
+            T("SysGpu").Text = CleanGpu(_sys.GpuName);
+            T("SysGpuSub").Text = (_sys.GpuVramGb > 0 ? _sys.GpuVramGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB" : "VRAM ?") + (string.IsNullOrEmpty(_sys.GpuDriver) ? "" : " · driver " + _sys.GpuDriver);
+            T("SysRam").Text = _sys.RamGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB";
+            T("SysRamSub").Text = _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles";
+            T("SysPage").Text = _sys.PageFileGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB";
+            T("SysPageSub").Text = _sys.PageFileAutomatic ? "Gestionado por Windows" : (_sys.PageFileText.Length > 0 ? _sys.PageFileText : "Sin page file");
+            T("SysRamIcon").Foreground = memOk ? _teal : _amber;
+            Bdr("SysPageIconBg").Background = memOk ? _tealSoft : _amberSoft;
+            T("SysPageIcon").Text = memOk ? "\uE73E" : "\uE7BA";
+            T("SysPageIcon").Foreground = memOk ? _teal : _amber;
+            T("SysDisk").Text = _sys.GameFreeGb.ToString("0", CultureInfo.InvariantCulture) + " GB libres";
+            T("SysDiskSub").Text = _sys.GameDrive + " · juego";
+            T("SysPageWarning").Text = memOk
+                ? "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB (RAM + page file). Hay margen para los ~48 GB que compromete el juego."
+                : "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB. El juego compromete ~48 GB; configura 40 GB de page file en un SSD.";
+            Btn("SysPageAction").Content = memOk ? "Revisar page file" : "Configurar 40 GB";
+            if (!string.IsNullOrEmpty(_sys.GpuWarning))
+            {
+                T("SysTestResult").Text = _sys.GpuWarning;
+                T("SysTestResult").Foreground = _amber;
+            }
+            else
+            {
+                T("SysTestResult").Text = "Comprueba que la tarjeta expone Shader Model 6.6 y que DLSS está disponible. Se ejecuta con el runtime de Foxhound.";
+                T("SysTestResult").Foreground = _muted;
+            }
+            Bdr("D3D12Card").Visibility = _sys.IsWin10 ? Visibility.Visible : Visibility.Collapsed;
+
+            // Juego
+            T("GamePath").Text = string.IsNullOrEmpty(_settings.GameDir) ? "Ninguna carpeta seleccionada" : _settings.GameDir;
+            T("GamePath").ToolTip = string.IsNullOrEmpty(_settings.GameDir) ? null : _settings.GameDir;
+            if (gameOk) SetPill(Bdr("GameStatusPill"), T("GameStatusText"), "Listo", "ok");
+            else if (!string.IsNullOrEmpty(_settings.GameDir)) SetPill(Bdr("GameStatusPill"), T("GameStatusText"), "Incompleto", "warn");
+            else SetPill(Bdr("GameStatusPill"), T("GameStatusText"), "Sin seleccionar", "warn");
+            string exeDetail = "Falta";
+            if (_game != null && _game.ExeOk)
+                exeDetail = _demo ? "Presente" : (File.Exists(_game.Exe) ? FormatBytes(new FileInfo(_game.Exe).Length) : "game_scarlett_master.exe");
+            SetCheck("GameCheckExe", _game != null && _game.ExeOk, exeDetail);
+            SetCheck("GameCheckConfig", _game != null && _game.ConfigOk, _game != null && _game.ConfigOk ? _game.Version + " · " + _game.DeviceFamily : "Falta");
+            SetCheck("GameCheckRpf", _game != null && _game.RpfOk, _game != null && _game.RpfOk ? _game.RpfCount + " archivos · " + (_game.TotalBytes / 1073741824.0).ToString("0.0", CultureInfo.InvariantCulture) + " GB" : "Faltan");
+            SetCheck("GameCheckSize", _game != null && _game.SizeOk, _game != null && _game.SizeOk ? "Tamaño correcto" : "Insuficiente");
+            T("GameBuildTitle").Text = gameOk ? _game.Title : "—";
+            T("GameBuildDetails").Text = gameOk
+                ? _game.Version + " · TitleId " + _game.TitleId + " · " + _game.DeviceFamily
+                : "Selecciona la carpeta del juego para leer la build.";
+            Btn("GameOpen").IsEnabled = !string.IsNullOrEmpty(_settings.GameDir) && Directory.Exists(_settings.GameDir);
+
+            // Componentes
+            SetPill(Bdr("FoxStatusPill"), T("FoxStatusText"), fox ? "Listo" : "No instalado", fox ? "ok" : "warn");
+            T("FoxDetail").Text = fox
+                ? "v" + FoxVersion + " · " + Paths.Foxhound
+                : "Runtime de compatibilidad. Se instala desde el paquete incluido o desde su release oficial.";
+            Btn("FoxAction").Content = fox ? "Reinstalar" : "Instalar";
+            SetPill(Bdr("StreamStatusPill"), T("StreamStatusText"), stream ? "Listo" : "No instalado", stream ? "ok" : "warn");
+            T("StreamDetail").Text = stream
+                ? "v" + StreamVersion + " · Streamline listo en " + Paths.StreamlineX64
+                : "Habilita DLSS, pero el preset nativo no lo usa. Viene incluido en el launcher.";
+            Btn("StreamAction").Content = stream ? "Reinstalar" : "Instalar";
+            if (_sys.IsWin10)
+            {
+                SetPill(Bdr("D3D12StatusPill"), T("D3D12StatusText"), D3D12Ready ? "Listo" : "Falta", D3D12Ready ? "ok" : "warn");
+                T("D3D12Detail").Text = D3D12Ready ? "D3D12Core.dll presente en " + Paths.D3D12 : "Windows 10 necesita el Agility SDK. Se descarga con victory.exe get-d3d12.";
+                Btn("D3D12Action").Content = D3D12Ready ? "Reinstalar" : "Descargar";
+            }
+
+            // Perfil
+            SetPill(Bdr("ProfileStatusPill"), T("ProfileStatusText"), profile ? "Instalado" : "Faltan archivos", profile ? "ok" : "warn");
+            bool tomlOk = _demo || File.Exists(Paths.ProfileToml);
+            bool tablesOk = _demo || File.Exists(Paths.BcpackTables);
+            T("ProfileTomlDetail").Text = _demo ? "Incluido · perfil 0.8.3 · build 1.0.2.1" : (tomlOk ? FormatBytes(new FileInfo(Paths.ProfileToml).Length) + " · " + Paths.ProfileToml : "Sin instalar");
+            T("ProfileTablesDetail").Text = _demo ? "Incluido · tablas BCPack · build 1.0.2.1" : (tablesOk ? FormatBytes(new FileInfo(Paths.BcpackTables).Length) + " · " + Paths.BcpackTables : "Sin instalar");
+            T("ProfileTomlCheck").Text = tomlOk ? "\uE73E" : "";
+            T("ProfileTablesCheck").Text = tablesOk ? "\uE73E" : "";
+            T("ProfileTomlIcon").Foreground = tomlOk ? _teal : _dim;
+            T("ProfileTablesIcon").Foreground = tablesOk ? _teal : _dim;
+            string hash = ReadProfileHash();
+            T("ProfileHashText").Text = string.IsNullOrEmpty(hash) ? Components.KnownBuildHash : hash;
+            if (!string.IsNullOrEmpty(hash) && hash != Components.KnownBuildHash)
+            {
+                T("ProfileWarning").Text = "Este perfil declara otra build. Foxhound usará sus roles y tablas, pero los parches de resolución, DLSS y frame rate pueden no aplicarse.";
+                T("ProfileWarning").Visibility = Visibility.Visible;
+            }
+            else T("ProfileWarning").Visibility = Visibility.Collapsed;
+
+            // Ajustes
+            T("CachePath").Text = _settings.EffectiveCacheDir;
+            T("SettingsNote").Text = "Guardado automáticamente · " + (_settings.Prepared ? "shaders preparados" : "shaders pendientes") + " · se aplican al siguiente arranque.";
+            T("FooterRight").Text = _sys.WindowsName + "  ·  " + CleanGpu(_sys.GpuName) + "  ·  " + _sys.RamGb.ToString("0", CultureInfo.InvariantCulture) + " GB";
+        }
+
+        void SetHeader(string text, string state)
+        {
+            T("HeaderStatus").Text = text;
+            if (state == "ok") { Bdr("HeaderPill").Background = _tealSoft; Bdr("HeaderPill").BorderBrush = Hex("#1D4A3E"); T("HeaderStatus").Foreground = _teal; EllipseDot("HeaderDot", "ok"); }
+            else if (state == "bad") { Bdr("HeaderPill").Background = _redSoft; Bdr("HeaderPill").BorderBrush = Hex("#4A2328"); T("HeaderStatus").Foreground = _red; EllipseDot("HeaderDot", "bad"); }
+            else if (state == "info") { Bdr("HeaderPill").Background = Hex("#12202F"); Bdr("HeaderPill").BorderBrush = Hex("#23405C"); T("HeaderStatus").Foreground = _blue; EllipseDot("HeaderDot", "info"); }
+            else { Bdr("HeaderPill").Background = _amberSoft; Bdr("HeaderPill").BorderBrush = Hex("#3A2E18"); T("HeaderStatus").Foreground = _amber; EllipseDot("HeaderDot", "warn"); }
+        }
+
+        void SetPill(Border b, TextBlock t, string text, string state)
+        {
+            if (state == "ok") { b.Background = _tealSoft; b.BorderBrush = Hex("#1D4A3E"); t.Foreground = _teal; }
+            else if (state == "bad") { b.Background = _redSoft; b.BorderBrush = Hex("#4A2328"); t.Foreground = _red; }
+            else if (state == "info") { b.Background = Hex("#12202F"); b.BorderBrush = Hex("#23405C"); t.Foreground = _blue; }
+            else { b.Background = _amberSoft; b.BorderBrush = Hex("#3A2E18"); t.Foreground = _amber; }
+            t.Text = text;
+        }
+
+        void SetStep(string key, string detail, string action, string state)
+        {
+            T("Step" + key + "Icon").Text = state == "ok" ? "\uE73E" : "\uE7BA";
+            T("Step" + key + "Icon").Foreground = state == "ok" ? _teal : _amber;
+            Bdr("Step" + key + "IconBg").Background = state == "ok" ? _tealSoft : _amberSoft;
+            T("Step" + key + "Detail").Text = detail;
+            Btn("Step" + key + "Action").Content = action;
+        }
+
+        void SetCheck(string prefix, bool ok, string detail)
+        {
+            T(prefix + "Icon").Text = ok ? "\uE73E" : "\uE711";
+            T(prefix + "Icon").Foreground = ok ? _teal : _red;
+            T(prefix + "Detail").Text = detail;
+        }
+
+        void EllipseDot(string name, string state)
+        {
+            System.Windows.Shapes.Ellipse e = (System.Windows.Shapes.Ellipse)_root.FindName(name);
+            if (e == null) return;
+            e.Fill = state == "ok" ? _teal : state == "bad" ? _red : state == "info" ? _blue : _amber;
+        }
+
+        Brush Hex(string hex) { return (Brush)new BrushConverter().ConvertFromString(hex); }
+
+        string CleanGpu(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "—";
+            string s = name.Replace("NVIDIA ", "").Replace("AMD ", "").Replace("Intel(R) ", "").Replace("Intel ", "");
+            return s.Trim();
+        }
+
+        string ReadProfileHash()
+        {
+            try
+            {
+                if (!File.Exists(Paths.ProfileToml)) return "";
+                Match m = Regex.Match(File.ReadAllText(Paths.ProfileToml), "blake3\\s*=\\s*\"([0-9a-fA-F]{64})\"");
+                return m.Success ? m.Groups[1].Value.ToLowerInvariant() : "";
+            }
+            catch { return ""; }
+        }
+
+        bool FoxReady { get { return _demo ? _demoFox : Components.FoxhoundReady; } }
+        bool StreamReady { get { return _demo ? _demoStream : Components.StreamlineReady; } }
+        bool ProfileReady { get { return _demo ? _demoProfile : Components.ProfileReady; } }
+        bool D3D12Ready { get { return _demo ? true : Components.D3D12Ready; } }
+        string FoxVersion { get { return _demo ? "0.8.3.5" : Components.FoxhoundVersion; } }
+        string StreamVersion { get { return _demo ? "2.14.16" : Components.StreamlineVersion; } }
+
+        void Navigate(string page)
+        {
+            _page = page;
+            string[] keys = new string[] { "Home", "System", "Game", "Components", "Profile", "Settings", "Log" };
+            string[] pages = new string[] { "PageHome", "PageSystem", "PageGame", "PageComponents", "PageProfile", "PageSettings", "PageLog" };
+            string title = "Inicio";
+            string subtitle = "Tu copia de GTA VI, lista en unos minutos.";
+            for (int i = 0; i < keys.Length; i++)
+            {
+                bool selected = string.Equals(keys[i], page, StringComparison.OrdinalIgnoreCase);
+                Grd(pages[i]).Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+                Border nav = Bdr("Nav" + keys[i]);
+                if (selected) nav.Background = Hex("#16212C"); else nav.ClearValue(Border.BackgroundProperty);
+                Bdr("Nav" + keys[i] + "Bar").Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+                T("Nav" + keys[i] + "Icon").Foreground = selected ? _accent : _muted;
+                T("Nav" + keys[i] + "Text").Foreground = selected ? _text : _muted;
+                T("Nav" + keys[i] + "Text").FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
+            }
+            if (page == "system") { title = "Equipo"; subtitle = "Hardware, memoria y compatibilidad."; }
+            else if (page == "game") { title = "Juego"; subtitle = "La carpeta y la build que se van a ejecutar."; }
+            else if (page == "components") { title = "Componentes"; subtitle = "Foxhound, Streamline y el runtime de Direct3D 12."; }
+            else if (page == "profile") { title = "Perfil del título"; subtitle = "Los dos archivos que adaptan esta build a Foxhound."; }
+            else if (page == "settings") { title = "Ajustes"; subtitle = "Preset, DLSS, memoria y caché."; }
+            else if (page == "log") { title = "Registro"; subtitle = "Todo lo que hace el launcher y el runtime."; ScrollLogToEnd(); }
+            T("PageTitle").Text = title;
+            T("PageSubtitle").Text = subtitle;
+        }
+
+        void ApplyPreset(string preset)
+        {
+            if (_loadingUi) return;
+            _settings.Preset = preset;
+            if (preset == "s")
+            {
+                _settings.Resolution = "1080";
+                _settings.Dlss = "off";
+                _settings.Fps = "title";
+                _settings.PcMemory = "save";
+            }
+            else if (preset == "x")
+            {
+                _settings.Resolution = "1440";
+                _settings.Dlss = "off";
+                _settings.Fps = "none";
+                _settings.PcMemory = "save";
+            }
+            _settings.Save();
+            LoadSettingsUi();
+            UpdateUi();
+            WriteConfigSafe();
+        }
+
+        void SettingChanged(Action apply)
+        {
+            if (_loadingUi) return;
+            apply();
+            _settings.Preset = "custom";
+            _settings.Save();
+            LoadSettingsUi();
+            UpdateUi();
+            WriteConfigSafe();
+        }
+
+        void LoadSettingsUi()
+        {
+            if (_settings == null) return;
+            _loadingUi = true;
+            try
+            {
+                Rad("PresetS").IsChecked = _settings.Preset == "s";
+                Rad("PresetX").IsChecked = _settings.Preset == "x";
+                Rad("PresetCustom").IsChecked = _settings.Preset != "s" && _settings.Preset != "x";
+                Rad("Res1080").IsChecked = _settings.Resolution != "1440";
+                Rad("Res1440").IsChecked = _settings.Resolution == "1440";
+                Rad("DlssOff").IsChecked = _settings.Dlss == "off";
+                Rad("DlssDlaa").IsChecked = _settings.Dlss == "dlaa";
+                Rad("DlssQuality").IsChecked = _settings.Dlss == "quality";
+                Rad("DlssBalanced").IsChecked = _settings.Dlss == "balanced";
+                Rad("DlssPerformance").IsChecked = _settings.Dlss == "performance";
+                Rad("DlssUltra").IsChecked = _settings.Dlss == "ultraperformance";
+                Rad("FpsTitle").IsChecked = _settings.Fps == "title";
+                Rad("Fps40").IsChecked = _settings.Fps == "40";
+                Rad("Fps60").IsChecked = _settings.Fps == "60";
+                Rad("FpsNone").IsChecked = _settings.Fps == "none";
+                Rad("TexAuto").IsChecked = _settings.Textures == "auto";
+                Rad("TexSharp").IsChecked = _settings.Textures == "sharp";
+                Rad("TexOnDemand").IsChecked = _settings.Textures == "ondemand";
+                Rad("MemNormal").IsChecked = _settings.PcMemory == "normal";
+                Rad("MemSave").IsChecked = _settings.PcMemory != "normal";
+                Rad("PrepYes").IsChecked = _settings.AutoPrepare;
+                Rad("PrepNo").IsChecked = !_settings.AutoPrepare;
+                T("CachePath").Text = _settings.EffectiveCacheDir;
+            }
+            finally { _loadingUi = false; }
+        }
+
+        void WriteConfigSafe()
+        {
+            if (_demo || _game == null || !_game.Valid) return;
+            try { FoxhoundConfig.Write(_settings, _game); }
+            catch (Exception e) { Log.Warn("No se pudo escribir la configuración de Foxhound: " + e.Message); }
+        }
+
+        async Task HeroPlayAsync()
+        {
+            if (_demo) { Toast("Modo demostración: aquí se prepararía el juego.", true); return; }
+            if (_busy) return;
+            if (_sys == null) await RefreshAllAsync(false);
+            if (_sys != null && _sys.GpuBlocked)
+            {
+                Navigate("system");
+                MessageBox.Show(this, _sys.GpuWarning, "GPU no compatible", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            if (_sys == null || _game == null || !_game.Valid)
+            {
+                if (string.IsNullOrEmpty(_settings.GameDir)) await AutoFindGameAsync(false);
+                if (_game == null || !_game.Valid) { Navigate("game"); return; }
+            }
+            _busy = true;
+            UpdateUi();
+            try
+            {
+                if (!(await EnsureComponentsAsync())) return;
+
+                if (!_sys.PageFileOk)
+                {
+                    string drive = PageFile.ChooseDrive(_sys, _game);
+                    if (string.IsNullOrEmpty(drive))
+                    {
+                        MessageBox.Show(this, "No hay una unidad con 50 GB libres para el page file. Libera espacio y vuelve a intentarlo.", "Memoria", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+                    MessageBoxResult r = MessageBox.Show(this,
+                        "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB de memoria (RAM + page file).\n" +
+                        "El juego compromete unos 48 GB.\n\n" +
+                        "¿Configurar un page file fijo de 40 GB en " + drive + "?\n" +
+                        "Se pedirá permiso de administrador y hará falta reiniciar Windows.",
+                        "Configurar memoria", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                    if (r == MessageBoxResult.Cancel) return;
+                    if (r == MessageBoxResult.Yes)
+                    {
+                        string msg = "";
+                        bool ok = false;
+                        ShowOverlay("Configurando page file", "Se abrirá una ventana de administrador. Acepta el cambio para dar al juego 40 GB de memoria virtual.", false);
+                        await Task.Run(delegate { string local; ok = PageFile.Configure(drive, out local); msg = local; });
+                        if (ok)
+                        {
+                            FinishOverlay("Page file configurado", msg, true);
+                            Log.Info(msg);
+                            MessageBoxResult reboot = MessageBox.Show(this, msg + "\n\n¿Reiniciar Windows ahora?", "Reiniciar", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                            if (reboot == MessageBoxResult.Yes) Process.Start("shutdown", "/r /t 15");
+                            return;
+                        }
+                        FinishOverlay("No se pudo configurar", msg, false);
+                        return;
+                    }
+                }
+
+                WriteConfigSafe();
+                if (_settings.AutoPrepare && !_settings.Prepared)
+                {
+                    bool ok = await RunPrepareAsync();
+                    if (!ok)
+                    {
+                        MessageBoxResult r = MessageBox.Show(this,
+                            "La preparación de shaders no terminó. El juego puede arrancar igual y compilar sobre la marcha, pero el primer arranque será más lento.\n\n¿Iniciar de todos modos?",
+                            "Preparación incompleta", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                        if (r != MessageBoxResult.Yes) return;
+                    }
+                }
+                LaunchGame();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Preparar y jugar: " + ex);
+                FinishOverlay("No se pudo preparar", ex.Message, false);
+            }
+            finally
+            {
+                _busy = false;
+                UpdateUi();
+            }
+        }
+
+        async Task<bool> EnsureComponentsAsync()
+        {
+            if (!FoxReady || !StreamReady || !ProfileReady)
+            {
+                if (Payload.Available)
+                {
+                    if (!(await ExtractPayloadAsync())) return false;
+                }
+            }
+            if (!FoxReady)
+            {
+                if (!(await DownloadFoxhoundAsync())) return false;
+            }
+            if (!StreamReady)
+            {
+                MessageBoxResult r = MessageBox.Show(this,
+                    "NVIDIA Streamline no está instalado. Ocupa 276 MB y es necesario para DLSS.\n\n¿Descargarlo ahora?",
+                    "NVIDIA Streamline", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (r == MessageBoxResult.Yes)
+                {
+                    if (!(await DownloadStreamlineAsync())) return false;
+                }
+                else
+                {
+                    _settings.Dlss = "off";
+                    _settings.Save();
+                }
+            }
+            if (!ProfileReady)
+            {
+                Navigate("profile");
+                Toast("Añade profile.toml y bcpack-tables.bin para continuar.", false);
+                return false;
+            }
+            if (_sys != null && _sys.IsWin10 && !D3D12Ready)
+            {
+                MessageBoxResult r = MessageBox.Show(this,
+                    "Windows 10 necesita el D3D12 Agility SDK para ejecutar los shaders de esta build.\n\n¿Descargarlo ahora (unos 5 MB)?",
+                    "Direct3D 12", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (r == MessageBoxResult.Yes)
+                {
+                    if (!(await InstallD3D12Async())) return false;
+                }
+            }
+            return true;
+        }
+
+        async Task<bool> ExtractPayloadAsync()
+        {
+            if (!Payload.Available) return false;
+            ShowOverlay("Instalando componentes", "Extrayendo Foxhound, Streamline y el perfil incluido...", true);
+            _cts = new CancellationTokenSource();
+            try
+            {
+                IProgress<PayloadProgress> progress = new Progress<PayloadProgress>(delegate(PayloadProgress p)
+                {
+                    SetOverlayProgress(p.Percent, FormatBytes(p.Written) + " de " + FormatBytes(p.Total) + "  ·  " + p.Current);
+                });
+                await Task.Run(delegate { Payload.Extract(progress, _cts.Token); });
+                FinishOverlay("Componentes instalados", "Todo listo.", true);
+                await Task.Delay(700);
+                HideOverlay();
+                _game = GameInfo.Inspect(_settings.GameDir);
+                UpdateUi();
+                return true;
+            }
+            catch (OperationCanceledException)
+            {
+                HideOverlay();
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Extraer paquete: " + ex);
+                FinishOverlay("No se pudo instalar", ex.Message, false);
+                return false;
+            }
+        }
+
+        async Task<bool> RunPrepareAsync()
+        {
+            if (!FoxReady || _game == null || !_game.Valid || !ProfileReady)
+            {
+                Toast("Falta el juego, Foxhound o el perfil.", false);
+                return false;
+            }
+            ShowOverlay("Preparando shaders", "Foxhound está traduciendo unos 26.700 shaders y compilando pipelines. Puede tardar entre 10 y 40 minutos. No cierres el juego.", false);
+            SetOverlayLog("Iniciando Foxhound --prepare...");
+            _cts = new CancellationTokenSource();
+            int lastPercent = -1;
+            Action<string> onLine = delegate(string line)
+            {
+                Log.Info("prepare: " + line);
+                Ui(delegate { SetOverlayLog(line); });
+                Match m = Regex.Match(line, @"(\d[\d\.,]*)\s*(?:of|/)\s*(\d[\d\.,]*)", RegexOptions.IgnoreCase);
+                if (m.Success)
+                {
+                    double a, b;
+                    if (double.TryParse(m.Groups[1].Value.Replace(".", "").Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out a) &&
+                        double.TryParse(m.Groups[2].Value.Replace(".", "").Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out b) && b > 0)
+                    {
+                        int pct = (int)Math.Min(100, a * 100 / b);
+                        if (pct != lastPercent)
+                        {
+                            lastPercent = pct;
+                            Ui(delegate { SetOverlayProgress(pct, m.Value); });
+                        }
+                    }
+                }
+            };
+            Dictionary<string, string> env = new Dictionary<string, string>();
+            if (File.Exists(Paths.Interposer)) env["VICTORY_STREAMLINE_DIR"] = Paths.StreamlineX64;
+            env["VICTORY_CACHE_DIR"] = _settings.EffectiveCacheDir;
+            try
+            {
+                int code = await Task.Run(delegate
+                {
+                    return ProcessRunner.Run(Paths.FoxhoundExe, "--prepare --game \"" + _game.Dir + "\"", Paths.Foxhound, env, onLine, 0, _cts.Token);
+                });
+                if (code == 0)
+                {
+                    _settings.Prepared = true;
+                    _settings.PreparedStamp = _settings.ShaderStamp;
+                    _settings.Save();
+                    FinishOverlay("Shaders preparados", "La caché está lista. El juego arrancará mucho más rápido.", true);
+                    await Task.Delay(1200);
+                    HideOverlay();
+                    UpdateUi();
+                    return true;
+                }
+                if (code == -2)
+                {
+                    HideOverlay();
+                    Toast("Preparación cancelada", false);
+                    return false;
+                }
+                FinishOverlay("Preparación incompleta", "Foxhound terminó con código " + code + ". Revisa el registro o inicia el juego para compilar sobre la marcha.", false);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Prepare: " + ex);
+                FinishOverlay("Preparación fallida", ex.Message, false);
+                return false;
+            }
+        }
+
+        async Task PrepareShadersAsync()
+        {
+            if (_demo) { Toast("Modo demostración", true); return; }
+            if (_busy) return;
+            if (_game == null || !_game.Valid) { Navigate("game"); Toast("Elige primero la carpeta del juego.", false); return; }
+            if (!FoxReady || !ProfileReady) { await EnsureComponentsAsync(); return; }
+            _busy = true;
+            UpdateUi();
+            try
+            {
+                WriteConfigSafe();
+                await RunPrepareAsync();
+            }
+            finally
+            {
+                _busy = false;
+                UpdateUi();
+            }
+        }
+
+        void LaunchGame()
+        {
+            WriteConfigSafe();
+            Dictionary<string, string> env = new Dictionary<string, string>();
+            if (File.Exists(Paths.Interposer)) env["VICTORY_STREAMLINE_DIR"] = Paths.StreamlineX64;
+            env["VICTORY_CACHE_DIR"] = _settings.EffectiveCacheDir;
+            ProcessStartInfo psi = new ProcessStartInfo(Paths.FoxhoundExe, "--play --game \"" + _game.Dir + "\"");
+            psi.WorkingDirectory = Paths.Foxhound;
+            psi.UseShellExecute = false;
+            foreach (KeyValuePair<string, string> p in env) psi.EnvironmentVariables[p.Key] = p.Value;
+            _gameProcess = Process.Start(psi);
+            if (_gameProcess != null)
+            {
+                _gameProcess.EnableRaisingEvents = true;
+                _gameProcess.Exited += delegate
+                {
+                    Ui(delegate
+                    {
+                        _playing = false;
+                        UpdateUi();
+                        Toast("El juego se cerró", true);
+                    });
+                };
+            }
+            _playing = true;
+            Log.Info("Juego iniciado: " + Paths.FoxhoundExe + " --play --game \"" + _game.Dir + "\"");
+            UpdateUi();
+            Toast("Juego iniciado. El primer arranque puede tardar varios minutos.", true);
+        }
+
+        async Task AutoFindGameAsync(bool silent)
+        {
+            if (_demo) return;
+            ShowOverlay("Buscando el juego", "Revisando discos y carpetas habituales. Puedes cancelar y elegir la carpeta a mano.", false);
+            _cts = new CancellationTokenSource();
+            _cts.CancelAfter(45000);
+            try
+            {
+                IProgress<string> progress = new Progress<string>(delegate(string text) { SetOverlayDetail(text); });
+                string found = await Task.Run(delegate { return GameInfo.FindGame(progress, _cts.Token); });
+                if (!string.IsNullOrEmpty(found))
+                {
+                    _settings.GameDir = found;
+                    _settings.Save();
+                    _game = GameInfo.Inspect(found);
+                    if (_sys != null) _sys.SetGameDrive(found);
+                    FinishOverlay("Juego encontrado", found, true);
+                    await Task.Delay(900);
+                    HideOverlay();
+                    UpdateUi();
+                    Log.Info("Juego encontrado en " + found);
+                    return;
+                }
+                HideOverlay();
+                if (!silent) Toast("No encontré el juego. Elige la carpeta a mano.", false);
+                Navigate("game");
+            }
+            catch (OperationCanceledException)
+            {
+                HideOverlay();
+                if (!silent) Toast("Búsqueda cancelada", false);
+            }
+            catch (Exception ex)
+            {
+                HideOverlay();
+                Log.Error("Buscar juego: " + ex);
+                if (!silent) Toast("Error al buscar: " + ex.Message, false);
+            }
+        }
+
+        void ChooseGame()
+        {
+            if (_demo) { Toast("Modo demostración", true); return; }
+            using (WinForms.FolderBrowserDialog dlg = new WinForms.FolderBrowserDialog())
+            {
+                dlg.Description = "Selecciona la carpeta que contiene game_scarlett_master.exe y los .rpf";
+                dlg.ShowNewFolderButton = false;
+                if (!string.IsNullOrEmpty(_settings.GameDir) && Directory.Exists(_settings.GameDir)) dlg.SelectedPath = _settings.GameDir;
+                if (dlg.ShowDialog() != WinForms.DialogResult.OK) return;
+                GameInfo info = GameInfo.Inspect(dlg.SelectedPath);
+                if (!info.ExeOk)
+                {
+                    MessageBox.Show(this, "No encontré game_scarlett_master.exe en esa carpeta.", "Carpeta del juego", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                _settings.GameDir = info.Dir;
+                _settings.Save();
+                _game = info;
+                if (_sys != null) _sys.SetGameDrive(info.Dir);
+                UpdateUi();
+                Toast(info.Valid ? "Juego detectado: " + info.Title + " " + info.Version : "Carpeta incompleta: faltan .rpf", info.Valid);
+            }
+        }
+
+        async Task InstallFoxhoundAsync()
+        {
+            if (_demo) { Toast("Modo demostración", true); return; }
+            if (_busy) return;
+            _busy = true;
+            UpdateUi();
+            try
+            {
+                if (Payload.Available) await ExtractPayloadAsync();
+                else await DownloadFoxhoundAsync();
+            }
+            finally
+            {
+                _busy = false;
+                UpdateUi();
+            }
+        }
+
+        async Task<bool> DownloadFoxhoundAsync()
+        {
+            if (Payload.Available) return await ExtractPayloadAsync();
+            ShowDownloadPanel("Descargando Foxhound");
+            _cts = new CancellationTokenSource();
+            string zip = Path.Combine(Paths.Downloads, "foxhound-windows-x64.zip");
+            try
+            {
+                IProgress<DownloadProgress> progress = new Progress<DownloadProgress>(UpdateDownload);
+                await Task.Run(delegate { Downloader.Download(Components.FoxhoundUrl, zip, progress, _cts.Token); });
+                UpdateDownload(new DownloadProgress { Percent = 100, Received = new FileInfo(zip).Length, Total = new FileInfo(zip).Length });
+                string sha = await Task.Run(delegate { return Downloader.Sha256(zip); });
+                if (!string.Equals(sha, Components.FoxhoundSha, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("El hash de Foxhound no coincide. Descarga cancelada.");
+                await Task.Run(delegate { Components.InstallFoxhoundZip(zip); });
+                HideDownloadPanel();
+                _game = GameInfo.Inspect(_settings.GameDir);
+                UpdateUi();
+                Toast("Foxhound instalado", true);
+                return true;
+            }
+            catch (OperationCanceledException)
+            {
+                HideDownloadPanel();
+                Toast("Descarga cancelada", false);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                HideDownloadPanel();
+                Log.Error("Foxhound: " + ex);
+                MessageBoxResult r = MessageBox.Show(this, "No se pudo descargar Foxhound:\n" + ex.Message + "\n\n¿Quieres elegir un ZIP descargado a mano?", "Foxhound", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (r == MessageBoxResult.Yes)
+                {
+                    OpenFileDialog dlg = new OpenFileDialog();
+                    dlg.Filter = "Foxhound ZIP|*.zip|Todos|*.*";
+                    if (dlg.ShowDialog(this) == true)
+                    {
+                        try
+                        {
+                            Components.InstallFoxhoundZip(dlg.FileName);
+                            UpdateUi();
+                            Toast("Foxhound instalado", true);
+                            return true;
+                        }
+                        catch (Exception e2) { MessageBox.Show(this, e2.Message, "Foxhound", MessageBoxButton.OK, MessageBoxImage.Error); }
+                    }
+                }
+                return false;
+            }
+        }
+
+        async Task InstallStreamlineAsync()
+        {
+            if (_demo) { Toast("Modo demostración", true); return; }
+            if (_busy) return;
+            _busy = true;
+            UpdateUi();
+            try
+            {
+                if (Payload.Available) await ExtractPayloadAsync();
+                else await DownloadStreamlineAsync();
+            }
+            finally
+            {
+                _busy = false;
+                UpdateUi();
+            }
+        }
+
+        async Task<bool> DownloadStreamlineAsync()
+        {
+            if (Payload.Available) return await ExtractPayloadAsync();
+            MessageBoxResult ask = MessageBox.Show(this,
+                "Streamline ocupa 276 MB y es necesario para DLSS. Se descarga desde NVIDIA y se verifica el hash.\n\n¿Continuar?",
+                "NVIDIA Streamline", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (ask != MessageBoxResult.Yes) return false;
+            ShowDownloadPanel("Descargando Streamline");
+            _cts = new CancellationTokenSource();
+            string zip = Path.Combine(Paths.Downloads, "streamline-sdk-v2.14.16.zip");
+            try
+            {
+                IProgress<DownloadProgress> progress = new Progress<DownloadProgress>(UpdateDownload);
+                await Task.Run(delegate { Downloader.Download(Components.StreamlineUrl, zip, progress, _cts.Token); });
+                UpdateDownload(new DownloadProgress { Percent = 100, Received = new FileInfo(zip).Length, Total = new FileInfo(zip).Length });
+                string sha = await Task.Run(delegate { return Downloader.Sha256(zip); });
+                if (!string.Equals(sha, Components.StreamlineSha, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("El hash de Streamline no coincide. Descarga cancelada.");
+                await Task.Run(delegate { Components.InstallStreamlineZip(zip); });
+                HideDownloadPanel();
+                UpdateUi();
+                Toast("Streamline instalado", true);
+                return true;
+            }
+            catch (OperationCanceledException)
+            {
+                HideDownloadPanel();
+                Toast("Descarga cancelada", false);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                HideDownloadPanel();
+                Log.Error("Streamline: " + ex);
+                MessageBoxResult r = MessageBox.Show(this, "No se pudo descargar Streamline:\n" + ex.Message + "\n\n¿Quieres elegir el ZIP descargado a mano?", "Streamline", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (r == MessageBoxResult.Yes) ImportStreamline();
+                return false;
+            }
+        }
+
+        void ImportStreamline()
+        {
+            OpenFileDialog dlg = new OpenFileDialog();
+            dlg.Filter = "Streamline ZIP|*.zip|Todos|*.*";
+            if (dlg.ShowDialog(this) != true) return;
+            try
+            {
+                Components.InstallStreamlineZip(dlg.FileName);
+                UpdateUi();
+                Toast("Streamline instalado", true);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Importar Streamline: " + ex);
+                MessageBox.Show(this, ex.Message, "Streamline", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        async Task<bool> InstallD3D12Async()
+        {
+            if (_demo) { Toast("Modo demostración", true); return false; }
+            if (!Components.FoxhoundReady) { Toast("Instala Foxhound primero.", false); return false; }
+            ShowOverlay("Descargando D3D12", "victory.exe get-d3d12 está trayendo el Agility SDK de Microsoft.", false);
+            try
+            {
+                await Task.Run(delegate { Components.InstallD3D12(); });
+                FinishOverlay("D3D12 instalado", "El runtime moderno está en " + Paths.D3D12, true);
+                await Task.Delay(800);
+                HideOverlay();
+                UpdateUi();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("D3D12: " + ex);
+                FinishOverlay("No se pudo instalar D3D12", ex.Message, false);
+                return false;
+            }
+        }
+
+        async Task ConfigurePageFileAsync()
+        {
+            if (_demo) { Toast("Modo demostración", true); return; }
+            if (_sys == null) await RefreshAllAsync(false);
+            if (_sys == null) return;
+            if (_sys.PageFileOk)
+            {
+                OpenWindowsMemorySettings();
+                Toast("Windows ya puede dar " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB.", true);
+                return;
+            }
+            string drive = PageFile.ChooseDrive(_sys, _game);
+            if (string.IsNullOrEmpty(drive))
+            {
+                MessageBox.Show(this, "No hay una unidad con 50 GB libres. Libera espacio y vuelve a intentarlo.", "Page file", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            MessageBoxResult r = MessageBox.Show(this,
+                "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB.\n" +
+                "El juego compromete unos 48 GB.\n\n" +
+                "¿Configurar un page file fijo de 40 GB en " + drive + "?\n" +
+                "Se pedirá permiso de administrador y hará falta reiniciar Windows.",
+                "Page file", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (r != MessageBoxResult.Yes) return;
+            string msg = "";
+            bool ok = false;
+            ShowOverlay("Configurando page file", "Acepta la ventana de administrador para reservar 40 GB.", false);
+            await Task.Run(delegate { string local; ok = PageFile.Configure(drive, out local); msg = local; });
+            if (ok)
+            {
+                FinishOverlay("Page file configurado", msg, true);
+                Log.Info(msg);
+                MessageBoxResult reboot = MessageBox.Show(this, msg + "\n\n¿Reiniciar Windows ahora?", "Reiniciar", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (reboot == MessageBoxResult.Yes) Process.Start("shutdown", "/r /t 15");
+            }
+            else
+            {
+                FinishOverlay("No se pudo configurar", msg, false);
+            }
+        }
+
+        void OpenWindowsMemorySettings()
+        {
+            try { Process.Start("SystemPropertiesAdvanced.exe"); }
+            catch (Exception e) { Log.Warn("Abrir memoria: " + e.Message); }
+        }
+
+        async Task TestGpuAsync()
+        {
+            if (_demo) { Toast("Modo demostración", true); return; }
+            if (!Components.FoxhoundReady) { Toast("Instala Foxhound primero.", false); return; }
+            ShowOverlay("Probando GPU", "Creando el dispositivo D3D12 y comprobando DLSS...", false);
+            StringBuilder output = new StringBuilder();
+            Dictionary<string, string> env = new Dictionary<string, string>();
+            if (File.Exists(Paths.Interposer)) env["VICTORY_STREAMLINE_DIR"] = Paths.StreamlineX64;
+            try
+            {
+                int code = await Task.Run(delegate
+                {
+                    return ProcessRunner.Run(Paths.VictoryExe, "upscaler-check", Paths.Foxhound, env, delegate(string line) { output.AppendLine(line); }, 120000);
+                });
+                string text = output.ToString();
+                Log.Info("upscaler-check: " + text.Trim());
+                string lower = text.ToLowerInvariant();
+                string result;
+                Brush color;
+                if (lower.Contains("shader model 6.6") || (lower.Contains("dlss") && !lower.Contains("not available") && !lower.Contains("unsupported")))
+                {
+                    result = "DLSS disponible. La GPU expone Shader Model 6.6 y el runtime puede crear el dispositivo.";
+                    color = _teal;
+                }
+                else if (lower.Contains("0x65") || lower.Contains("shader model 6.5") || lower.Contains("highest shader model"))
+                {
+                    result = "La GPU no llega a Shader Model 6.6. Foxhound no puede ejecutar los shaders traducidos en este equipo.";
+                    color = _red;
+                }
+                else
+                {
+                    string last = text.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+                    result = "Código " + code + (string.IsNullOrEmpty(last) ? "" : " · " + last.Trim());
+                    color = code == 0 ? _teal : _amber;
+                }
+                T("SysTestResult").Text = result;
+                T("SysTestResult").Foreground = color;
+                FinishOverlay(code == 0 ? "Prueba completada" : "Prueba con avisos", result, code == 0);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Probar GPU: " + ex);
+                FinishOverlay("Prueba fallida", ex.Message, false);
+            }
+        }
+
+        void BrowseProfile()
+        {
+            OpenFileDialog dlg = new OpenFileDialog();
+            dlg.Title = "Selecciona profile.toml y bcpack-tables.bin";
+            dlg.Filter = "Perfil de Foxhound|profile.toml;bcpack-tables.bin|Todos|*.*";
+            dlg.Multiselect = true;
+            if (dlg.ShowDialog(this) != true) return;
+            InstallProfileFrom(dlg.FileNames);
+        }
+
+        void ProfileDrop_DragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+            Bdr("ProfileDrop").BorderBrush = _accent;
+        }
+
+        void ProfileDrop_Drop(object sender, DragEventArgs e)
+        {
+            Bdr("ProfileDrop").BorderBrush = _border;
+            string[] paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (paths == null) return;
+            InstallProfileFrom(paths);
+        }
+
+        void InstallProfileFrom(IEnumerable<string> paths)
+        {
+            try
+            {
+                List<string> files = new List<string>();
+                foreach (string p in paths)
+                {
+                    if (Directory.Exists(p))
+                    {
+                        string a = Path.Combine(p, "profile.toml");
+                        string b = Path.Combine(p, "bcpack-tables.bin");
+                        if (File.Exists(a)) files.Add(a);
+                        if (File.Exists(b)) files.Add(b);
+                    }
+                    else if (File.Exists(p)) files.Add(p);
+                }
+                string toml = files.FirstOrDefault(f => Path.GetFileName(f).Equals("profile.toml", StringComparison.OrdinalIgnoreCase));
+                string tables = files.FirstOrDefault(f => Path.GetFileName(f).Equals("bcpack-tables.bin", StringComparison.OrdinalIgnoreCase));
+                if (toml == null && files.Count == 1)
+                {
+                    string sibling = Path.Combine(Path.GetDirectoryName(files[0]), "profile.toml");
+                    if (File.Exists(sibling)) toml = sibling;
+                }
+                if (tables == null && files.Count == 1)
+                {
+                    string sibling = Path.Combine(Path.GetDirectoryName(files[0]), "bcpack-tables.bin");
+                    if (File.Exists(sibling)) tables = sibling;
+                }
+                if (toml == null || tables == null)
+                {
+                    MessageBox.Show(this, "Selecciona los dos archivos: profile.toml y bcpack-tables.bin.\n\nSi vienen dentro de un RAR o ZIP, extráelos primero.", "Perfil", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                string hash = Components.ValidateProfile(toml);
+                Components.ValidateTables(tables);
+                Components.InstallProfile(toml, tables);
+                _settings.LastProfileHash = hash;
+                _settings.Save();
+                UpdateUi();
+                Toast("Perfil instalado · " + hash.Substring(0, 12) + "…", true);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Instalar perfil: " + ex);
+                MessageBox.Show(this, ex.Message, "Perfil", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        void SearchProfile()
+        {
+            try
+            {
+                List<string> roots = new List<string>();
+                string user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                roots.Add(Path.Combine(user, "Downloads"));
+                roots.Add(Path.Combine(user, "Desktop"));
+                roots.Add(Path.Combine(user, "Documents"));
+                roots.Add(Paths.Home);
+                roots.Add(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location));
+                string toml = null, tables = null;
+                foreach (string root in roots)
+                {
+                    if (!Directory.Exists(root)) continue;
+                    if (toml == null) toml = FindByName(root, "profile.toml", 2);
+                    if (tables == null) tables = FindByName(root, "bcpack-tables.bin", 2);
+                    if (toml != null && tables != null) break;
+                }
+                if (toml != null && tables != null)
+                {
+                    InstallProfileFrom(new string[] { toml, tables });
+                }
+                else Toast("No encontré los dos archivos. Usa «Elegir archivos».", false);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Buscar perfil: " + ex);
+                Toast("Error al buscar el perfil: " + ex.Message, false);
+            }
+        }
+
+        string FindByName(string root, string name, int depth)
+        {
+            Queue<KeyValuePair<string, int>> queue = new Queue<KeyValuePair<string, int>>();
+            queue.Enqueue(new KeyValuePair<string, int>(root, 0));
+            int visited = 0;
+            while (queue.Count > 0 && visited < 5000)
+            {
+                KeyValuePair<string, int> item = queue.Dequeue();
+                visited++;
+                try
+                {
+                    string f = Path.Combine(item.Key, name);
+                    if (File.Exists(f)) return f;
+                    if (item.Value >= depth) continue;
+                    foreach (string sub in Directory.EnumerateDirectories(item.Key))
+                        queue.Enqueue(new KeyValuePair<string, int>(sub, item.Value + 1));
+                }
+                catch { }
+            }
+            return null;
+        }
+
+        void ChangeCache()
+        {
+            using (WinForms.FolderBrowserDialog dlg = new WinForms.FolderBrowserDialog())
+            {
+                dlg.Description = "Carpeta para la caché de shaders y pipelines (varios GB)";
+                dlg.ShowNewFolderButton = true;
+                dlg.SelectedPath = _settings.EffectiveCacheDir;
+                if (dlg.ShowDialog() != WinForms.DialogResult.OK) return;
+                _settings.CacheDir = dlg.SelectedPath;
+                _settings.Save();
+                try { Directory.CreateDirectory(_settings.EffectiveCacheDir); } catch { }
+                UpdateUi();
+                WriteConfigSafe();
+                Toast("Caché movida. Se generará de nuevo en el próximo arranque.", true);
+            }
+        }
+
+        void CopyDiagnostics()
+        {
+            try
+            {
+                string report = Diagnostics.Build(_sys, _game, _settings);
+                Clipboard.SetText(report);
+                Toast("Diagnóstico copiado al portapapeles", true);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Copiar diagnóstico: " + ex);
+                Toast("No se pudo copiar el diagnóstico", false);
+            }
+        }
+
+        void ClearLogView()
+        {
+            Rich("LogBox").Document.Blocks.Clear();
+            AppendLog("info", "Vista limpiada. El archivo de registro se conserva.");
+        }
+
+        void OpenFolder(string path)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path)) return;
+                if (!Directory.Exists(path)) Directory.CreateDirectory(path);
+                Process.Start("explorer.exe", "\"" + path + "\"");
+            }
+            catch (Exception e) { Log.Warn("Abrir carpeta: " + e.Message); }
+        }
+
+        void OpenUrl(string url)
+        {
+            try { Process.Start(url); }
+            catch (Exception e) { Log.Warn("Abrir URL: " + e.Message); }
+        }
+
+        void CancelCurrent()
+        {
+            try
+            {
+                if (_cts != null) _cts.Cancel();
+                Btn("OverlayCancel").IsEnabled = false;
+                SetOverlayDetail("Cancelando...");
+            }
+            catch { }
+        }
+
+        void ShowDownloadPanel(string title)
+        {
+            Bdr("DownloadPanel").Visibility = Visibility.Visible;
+            T("DownloadTitle").Text = title;
+            T("DownloadDetail").Text = "Conectando...";
+            T("DownloadPercent").Text = "0%";
+            Prog("DownloadProgress").Value = 0;
+            T("DownloadSpeed").Text = "—";
+            Btn("DownloadCancel").IsEnabled = true;
+        }
+
+        void UpdateDownload(DownloadProgress p)
+        {
+            Ui(delegate
+            {
+                T("DownloadDetail").Text = FormatBytes(p.Received) + " de " + FormatBytes(p.Total) + (p.Eta.TotalSeconds > 0 ? "  ·  quedan " + FormatEta(p.Eta) : "");
+                T("DownloadPercent").Text = p.Percent >= 0 ? p.Percent + "%" : "—";
+                Prog("DownloadProgress").Value = Math.Max(0, p.Percent);
+                T("DownloadSpeed").Text = FormatSpeed(p.BytesPerSecond);
+            });
+        }
+
+        void HideDownloadPanel()
+        {
+            Bdr("DownloadPanel").Visibility = Visibility.Collapsed;
+        }
+
+        void ShowOverlay(string title, string detail, bool determinate)
+        {
+            Grd("Overlay").Visibility = Visibility.Visible;
+            T("OverlayTitle").Text = title;
+            T("OverlayDetail").Text = detail;
+            T("OverlayGlyph").Visibility = Visibility.Collapsed;
+            ((System.Windows.Shapes.Ellipse)_root.FindName("OverlaySpinner")).Visibility = Visibility.Visible;
+            ((System.Windows.Shapes.Ellipse)_root.FindName("OverlaySpinnerArc")).Visibility = Visibility.Visible;
+            Prog("OverlayProgress").Visibility = determinate ? Visibility.Visible : Visibility.Collapsed;
+            Prog("OverlayProgress").Value = 0;
+            T("OverlayProgressText").Visibility = determinate ? Visibility.Visible : Visibility.Collapsed;
+            T("OverlayProgressText").Text = "";
+            T("OverlayLog").Visibility = Visibility.Collapsed;
+            T("OverlayLog").Text = "";
+            Btn("OverlayCancel").Visibility = Visibility.Visible;
+            Btn("OverlayCancel").IsEnabled = true;
+            Btn("OverlayClose").Visibility = Visibility.Collapsed;
+            StartSpin();
+        }
+
+        void SetOverlayProgress(int percent, string text)
+        {
+            Prog("OverlayProgress").Visibility = Visibility.Visible;
+            Prog("OverlayProgress").Value = Math.Max(0, Math.Min(100, percent));
+            T("OverlayProgressText").Visibility = Visibility.Visible;
+            T("OverlayProgressText").Text = text;
+        }
+
+        void SetOverlayDetail(string text) { T("OverlayDetail").Text = text; }
+
+        void SetOverlayLog(string text)
+        {
+            T("OverlayLog").Visibility = Visibility.Visible;
+            string t = text ?? "";
+            if (t.Length > 120) t = t.Substring(0, 117) + "...";
+            T("OverlayLog").Text = t;
+        }
+
+        void FinishOverlay(string title, string detail, bool success)
+        {
+            StopSpin();
+            T("OverlayTitle").Text = title;
+            T("OverlayDetail").Text = detail;
+            ((System.Windows.Shapes.Ellipse)_root.FindName("OverlaySpinner")).Visibility = Visibility.Collapsed;
+            ((System.Windows.Shapes.Ellipse)_root.FindName("OverlaySpinnerArc")).Visibility = Visibility.Collapsed;
+            T("OverlayGlyph").Visibility = Visibility.Visible;
+            T("OverlayGlyph").Text = success ? "\uE73E" : "\uE7BA";
+            T("OverlayGlyph").Foreground = success ? _teal : _amber;
+            Prog("OverlayProgress").Visibility = Visibility.Collapsed;
+            T("OverlayProgressText").Visibility = Visibility.Collapsed;
+            T("OverlayLog").Visibility = Visibility.Collapsed;
+            Btn("OverlayCancel").Visibility = Visibility.Collapsed;
+            Btn("OverlayClose").Visibility = Visibility.Visible;
+        }
+
+        void HideOverlay()
+        {
+            StopSpin();
+            Grd("Overlay").Visibility = Visibility.Collapsed;
+        }
+
+        void StartSpin()
+        {
+            if (_spin == null) return;
+            DoubleAnimation a = new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.1));
+            a.RepeatBehavior = RepeatBehavior.Forever;
+            _spin.BeginAnimation(RotateTransform.AngleProperty, a);
+        }
+
+        void StopSpin()
+        {
+            if (_spin != null) _spin.BeginAnimation(RotateTransform.AngleProperty, null);
+        }
+
+        void Toast(string text, bool ok)
+        {
+            T("ToastText").Text = text;
+            T("ToastIcon").Text = ok ? "\uE73E" : "\uE7BA";
+            T("ToastIcon").Foreground = ok ? _teal : _amber;
+            Bdr("Toast").Visibility = Visibility.Visible;
+            DoubleAnimation fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160));
+            Bdr("Toast").BeginAnimation(OpacityProperty, fade);
+            _toastTimer.Stop();
+            _toastTimer.Interval = TimeSpan.FromSeconds(3.8);
+            _toastTimer.Start();
+        }
+
+        void ToastTimer_Tick(object sender, EventArgs e)
+        {
+            _toastTimer.Stop();
+            DoubleAnimation fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(260));
+            fade.Completed += delegate { Bdr("Toast").Visibility = Visibility.Collapsed; };
+            Bdr("Toast").BeginAnimation(OpacityProperty, fade);
+        }
+
+        void OnLogAdded(string level, string text)
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action<string, string>(OnLogAdded), level, text);
+                return;
+            }
+            AppendLog(level, text);
+        }
+
+        void AppendLog(string level, string text)
+        {
+            RichTextBox box = Rich("LogBox");
+            if (box == null) return;
+            Paragraph p = new Paragraph();
+            p.Margin = new Thickness(0, 0, 0, 1);
+            Run run = new Run(text);
+            run.Foreground = level == "error" ? _red : level == "warn" ? _amber : level == "ok" ? _teal : _muted;
+            p.Inlines.Add(run);
+            box.Document.Blocks.Add(p);
+            if (box.Document.Blocks.Count > 2200)
+            {
+                Block first = box.Document.Blocks.FirstBlock;
+                if (first != null) box.Document.Blocks.Remove(first);
+            }
+            if (_page == "log") ScrollLogToEnd();
+        }
+
+        void ScrollLogToEnd()
+        {
+            RichTextBox box = Rich("LogBox");
+            if (box != null) box.ScrollToEnd();
+        }
+
+        void Ui(Action action)
+        {
+            if (Dispatcher.CheckAccess()) action();
+            else Dispatcher.BeginInvoke(action);
+        }
+
+        static string FormatBytes(long bytes)
+        {
+            if (bytes >= 1073741824L) return (bytes / 1073741824.0).ToString("0.00", CultureInfo.CurrentCulture) + " GB";
+            if (bytes >= 1048576L) return (bytes / 1048576.0).ToString("0.0", CultureInfo.CurrentCulture) + " MB";
+            if (bytes >= 1024L) return (bytes / 1024.0).ToString("0", CultureInfo.CurrentCulture) + " KB";
+            return bytes + " B";
+        }
+
+        static string FormatSpeed(double bytes)
+        {
+            if (bytes >= 1048576.0) return (bytes / 1048576.0).ToString("0.0", CultureInfo.CurrentCulture) + " MB/s";
+            if (bytes >= 1024.0) return (bytes / 1024.0).ToString("0", CultureInfo.CurrentCulture) + " KB/s";
+            return bytes.ToString("0", CultureInfo.CurrentCulture) + " B/s";
+        }
+
+        static string FormatEta(TimeSpan eta)
+        {
+            if (eta.TotalMinutes >= 1) return ((int)eta.TotalMinutes) + " min " + eta.Seconds + " s";
+            return Math.Max(0, eta.Seconds) + " s";
+        }
+
+        void ApplyDemo()
+        {
+            _demo = true;
+            _sys = new SysInfo();
+            _sys.WindowsName = "Windows 11 Pro";
+            _sys.WindowsSub = "Build 26100.2314 · 24H2 · 64 bits";
+            _sys.IsWin11 = true;
+            _sys.CpuName = "AMD Ryzen 7 9800X3D 8-Core Processor";
+            _sys.Cores = 8;
+            _sys.Threads = 16;
+            _sys.GpuName = "NVIDIA GeForce RTX 5070";
+            _sys.GpuVramGb = 12;
+            _sys.GpuDriver = "572.16";
+            _sys.Nvidia = true;
+            _sys.Rtx50 = true;
+            _sys.RamGb = 15.8;
+            _sys.CommitGb = 56.0;
+            _sys.PageFileGb = 40;
+            _sys.PageFileText = "40 GB · C:\\pagefile.sys";
+            _sys.GameDrive = "D:";
+            _sys.GameFreeGb = 312;
+            _sys.HomeDrive = "C:";
+            _sys.HomeFreeGb = 88;
+            _game = new GameInfo();
+            _game.Dir = "D:\\Juegos\\GTAVI\\Juego";
+            _game.Exe = Path.Combine(_game.Dir, "game_scarlett_master.exe");
+            _game.ExeOk = true;
+            _game.ConfigOk = true;
+            _game.RpfOk = true;
+            _game.SizeOk = true;
+            _game.RpfCount = 12;
+            _game.TotalBytes = 130541188608L;
+            _game.Title = "Grand Theft Auto VI";
+            _game.TitleId = "7952987A";
+            _game.Version = "1.0.2.1";
+            _game.DeviceFamily = "Scarlett";
+            _settings = new LauncherSettings();
+            _settings.GameDir = _game.Dir;
+            _settings.Preset = "s";
+            _settings.Resolution = "1080";
+            _settings.Dlss = "off";
+            _settings.Fps = "title";
+            _settings.PcMemory = "save";
+            _settings.AutoPrepare = true;
+            _demoFox = true;
+            _demoStream = true;
+            _demoProfile = true;
+            LoadSettingsUi();
+            UpdateUi();
+            Navigate("home");
+        }
+
+        public void SaveScreenshot(string path, string page)
+        {
+            _screenshot = true;
+            if (_demo && _sys == null) ApplyDemo();
+            if (!string.IsNullOrEmpty(page)) Navigate(page);
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            Width = 1200;
+            Height = 800;
+            Show();
+            UpdateLayout();
+            int w = (int)Math.Max(1, ActualWidth);
+            int h = (int)Math.Max(1, ActualHeight);
+            RenderTargetBitmap bmp = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(_root);
+            PngBitmapEncoder enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(bmp));
+            using (FileStream fs = File.Create(path)) enc.Save(fs);
+            Close();
+        }
+    }
+}
+
+

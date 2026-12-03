@@ -1,0 +1,1302 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      x:Name="Root"
+      Background="#0A0E13"
+      TextElement.FontFamily="Segoe UI"
+      TextOptions.TextFormattingMode="Display"
+      UseLayoutRounding="True"
+      SnapsToDevicePixels="True">
+
+  <Grid.Resources>
+    <!-- Palette -->
+    <SolidColorBrush x:Key="BgBrush" Color="#0A0E13"/>
+    <SolidColorBrush x:Key="SidebarBrush" Color="#0C1117"/>
+    <SolidColorBrush x:Key="CardBrush" Color="#111820"/>
+    <SolidColorBrush x:Key="CardSoftBrush" Color="#0E141B"/>
+    <SolidColorBrush x:Key="BorderBrush" Color="#1E2A36"/>
+    <SolidColorBrush x:Key="BorderSoftBrush" Color="#17212B"/>
+    <SolidColorBrush x:Key="TextBrush" Color="#E8EEF5"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#8A99AB"/>
+    <SolidColorBrush x:Key="DimBrush" Color="#5E6E80"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF6B4A"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#2A1A16"/>
+    <SolidColorBrush x:Key="TealBrush" Color="#2DD4A7"/>
+    <SolidColorBrush x:Key="TealSoftBrush" Color="#10241F"/>
+    <SolidColorBrush x:Key="AmberBrush" Color="#F5B84C"/>
+    <SolidColorBrush x:Key="AmberSoftBrush" Color="#2A2114"/>
+    <SolidColorBrush x:Key="RedBrush" Color="#F26D6D"/>
+    <SolidColorBrush x:Key="RedSoftBrush" Color="#2A1618"/>
+    <SolidColorBrush x:Key="BlueBrush" Color="#5AA7FF"/>
+
+    <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#FF8A4D" Offset="0"/>
+      <GradientStop Color="#FF3D77" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="HeroGradient" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#16242F" Offset="0"/>
+      <GradientStop Color="#0E151D" Offset="0.58"/>
+      <GradientStop Color="#1C1418" Offset="1"/>
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="GlowBrush" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+      <GradientStop Color="#38FF6B4A" Offset="0"/>
+      <GradientStop Color="#00FF6B4A" Offset="1"/>
+    </RadialGradientBrush>
+
+    <!-- Text -->
+    <Style x:Key="H1" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="33"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="LineHeight" Value="40"/>
+    </Style>
+    <Style x:Key="H2" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="19"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+    </Style>
+    <Style x:Key="H3" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+    </Style>
+    <Style x:Key="Body" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="LineHeight" Value="19"/>
+    </Style>
+    <Style x:Key="Small" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Tiny" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="10"/>
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}"/>
+    </Style>
+    <Style x:Key="Label" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="9.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{StaticResource DimBrush}"/>
+    </Style>
+
+    <!-- Cards -->
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource CardBrush}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="18"/>
+    </Style>
+    <Style x:Key="CardSoft" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource CardSoftBrush}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource BorderSoftBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="14"/>
+    </Style>
+    <Style x:Key="Hero" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource HeroGradient}"/>
+      <Setter Property="BorderBrush" Value="#263441"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="18"/>
+      <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+
+    <!-- Buttons -->
+    <Style x:Key="PrimaryButton" TargetType="Button">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Padding" Value="18,10"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="10" Padding="{TemplateBinding Padding}" Background="{StaticResource AccentGradient}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Opacity" Value="0.88"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Bd" Property="Opacity" Value="0.72"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Bd" Property="Opacity" Value="0.32"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="SecondaryButton" TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Padding" Value="16,9"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="10" Padding="{TemplateBinding Padding}" Background="#10171F" BorderBrush="#2A3948" BorderThickness="1">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#16212C"/>
+                <Setter TargetName="Bd" Property="BorderBrush" Value="#3A4E62"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#0D141B"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Bd" Property="Opacity" Value="0.35"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="GhostButton" TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="7" Padding="{TemplateBinding Padding}" Background="Transparent">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#151F29"/>
+                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Bd" Property="Opacity" Value="0.3"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="IconButton" TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Width" Value="34"/>
+      <Setter Property="Height" Value="34"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="8" Background="Transparent">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#16212C"/>
+                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Bd" Property="Opacity" Value="0.3"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="LinkButton" TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Padding" Value="8,4"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="6" Padding="{TemplateBinding Padding}" Background="Transparent">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#2A1A16"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Bd" Property="Opacity" Value="0.3"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Nav -->
+    <Style x:Key="NavItem" TargetType="Border">
+      <Setter Property="Height" Value="42"/>
+      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Margin" Value="0,1"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+          <Setter Property="Background" Value="#121A23"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- Pills and radios -->
+    <Style x:Key="PillRadio" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Bd" Background="#0E141B" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="13,7">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="BorderBrush" Value="#33475C"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#2A1A16"/>
+                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="PresetRadio" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Bd" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="13" Padding="16">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="BorderBrush" Value="#33475C"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                <Setter TargetName="Bd" Property="Background" Value="#151B23"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Progress -->
+    <Style x:Key="Progress" TargetType="ProgressBar">
+      <Setter Property="Height" Value="6"/>
+      <Setter Property="Foreground" Value="{StaticResource AccentGradient}"/>
+      <Setter Property="Background" Value="#1A2430"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ProgressBar">
+            <Grid>
+              <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="3"/>
+              <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="3" HorizontalAlignment="Left"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Text box -->
+    <Style x:Key="DarkTextBox" TargetType="TextBox">
+      <Setter Property="Background" Value="#0C1218"/>
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="11,8"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}"/>
+      <Setter Property="SelectionBrush" Value="#66FF6B4A"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
+              <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Bd" Property="BorderBrush" Value="#4A6178"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Scrollbar -->
+    <Style x:Key="SlimScrollBar" TargetType="ScrollBar">
+      <Setter Property="Width" Value="8"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Grid Background="Transparent">
+              <Track x:Name="PART_Track" IsDirectionReversed="True">
+                <Track.DecreaseRepeatButton>
+                  <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb>
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb">
+                        <Border Background="#2A3A4A" CornerRadius="4" Margin="1,0"/>
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton>
+                  <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
+                </Track.IncreaseRepeatButton>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="SlimScrollViewer" TargetType="ScrollViewer">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollViewer">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <ScrollContentPresenter Grid.Column="0" Margin="{TemplateBinding Padding}"/>
+              <ScrollBar Grid.Column="1" x:Name="PART_VerticalScrollBar" Style="{StaticResource SlimScrollBar}"
+                         Orientation="Vertical" Value="{TemplateBinding VerticalOffset}"
+                         Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                         Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="ToolTip">
+      <Setter Property="Background" Value="#16212C"/>
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="FontSize" Value="11"/>
+    </Style>
+  </Grid.Resources>
+
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="248"/>
+    <ColumnDefinition Width="*"/>
+  </Grid.ColumnDefinitions>
+
+  <!-- Sidebar -->
+  <Border Grid.Column="0" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="0,0,1,0">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+
+      <StackPanel Orientation="Horizontal" Margin="22,22,18,0">
+        <Border Width="38" Height="38" CornerRadius="11">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+              <GradientStop Color="#FF8A4D" Offset="0"/>
+              <GradientStop Color="#FF3D77" Offset="1"/>
+            </LinearGradientBrush>
+          </Border.Background>
+          <TextBlock Text="F" Foreground="White" FontSize="21" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/>
+        </Border>
+        <StackPanel Margin="11,2,0,0">
+          <TextBlock Text="Flamingo64" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
+          <TextBlock Text="L A U N C H E R" FontSize="8.5" Foreground="{StaticResource DimBrush}" Margin="0,2,0,0"/>
+        </StackPanel>
+      </StackPanel>
+
+      <StackPanel Grid.Row="1" Margin="12,30,12,0">
+        <Border x:Name="NavHome" Style="{StaticResource NavItem}" Background="#16212C">
+          <Grid>
+            <Border x:Name="NavHomeBar" Width="3" Height="18" CornerRadius="2" Background="{StaticResource AccentBrush}" HorizontalAlignment="Left" Margin="0,0,0,0"/>
+            <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="NavHomeIcon" Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource AccentBrush}" Width="24" VerticalAlignment="Center"/>
+              <TextBlock x:Name="NavHomeText" Text="Inicio" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Border x:Name="NavSystem" Style="{StaticResource NavItem}">
+          <Grid>
+            <Border x:Name="NavSystemBar" Width="3" Height="18" CornerRadius="2" Background="{StaticResource AccentBrush}" HorizontalAlignment="Left" Visibility="Collapsed"/>
+            <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="NavSystemIcon" Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource MutedBrush}" Width="24" VerticalAlignment="Center"/>
+              <TextBlock x:Name="NavSystemText" Text="Equipo" FontSize="12.5" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Border x:Name="NavGame" Style="{StaticResource NavItem}">
+          <Grid>
+            <Border x:Name="NavGameBar" Width="3" Height="18" CornerRadius="2" Background="{StaticResource AccentBrush}" HorizontalAlignment="Left" Visibility="Collapsed"/>
+            <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="NavGameIcon" Text="&#xE7FC;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource MutedBrush}" Width="24" VerticalAlignment="Center"/>
+              <TextBlock x:Name="NavGameText" Text="Juego" FontSize="12.5" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Border x:Name="NavComponents" Style="{StaticResource NavItem}">
+          <Grid>
+            <Border x:Name="NavComponentsBar" Width="3" Height="18" CornerRadius="2" Background="{StaticResource AccentBrush}" HorizontalAlignment="Left" Visibility="Collapsed"/>
+            <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="NavComponentsIcon" Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource MutedBrush}" Width="24" VerticalAlignment="Center"/>
+              <TextBlock x:Name="NavComponentsText" Text="Componentes" FontSize="12.5" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Border x:Name="NavProfile" Style="{StaticResource NavItem}">
+          <Grid>
+            <Border x:Name="NavProfileBar" Width="3" Height="18" CornerRadius="2" Background="{StaticResource AccentBrush}" HorizontalAlignment="Left" Visibility="Collapsed"/>
+            <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="NavProfileIcon" Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource MutedBrush}" Width="24" VerticalAlignment="Center"/>
+              <TextBlock x:Name="NavProfileText" Text="Perfil" FontSize="12.5" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Border x:Name="NavSettings" Style="{StaticResource NavItem}">
+          <Grid>
+            <Border x:Name="NavSettingsBar" Width="3" Height="18" CornerRadius="2" Background="{StaticResource AccentBrush}" HorizontalAlignment="Left" Visibility="Collapsed"/>
+            <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="NavSettingsIcon" Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource MutedBrush}" Width="24" VerticalAlignment="Center"/>
+              <TextBlock x:Name="NavSettingsText" Text="Ajustes" FontSize="12.5" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Border x:Name="NavLog" Style="{StaticResource NavItem}">
+          <Grid>
+            <Border x:Name="NavLogBar" Width="3" Height="18" CornerRadius="2" Background="{StaticResource AccentBrush}" HorizontalAlignment="Left" Visibility="Collapsed"/>
+            <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="NavLogIcon" Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource MutedBrush}" Width="24" VerticalAlignment="Center"/>
+              <TextBlock x:Name="NavLogText" Text="Registro" FontSize="12.5" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
+
+      <StackPanel Grid.Row="2" Margin="18,0,18,16">
+        <Border Style="{StaticResource CardSoft}" Padding="12">
+          <StackPanel>
+            <TextBlock Text="ESTADO" Style="{StaticResource Label}"/>
+            <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+              <Ellipse x:Name="SideDot" Width="7" Height="7" Fill="{StaticResource AmberBrush}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="SideStatus" Text="Comprobando..." FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="7,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <TextBlock Text="v1.0.0  ·  por DrFarra" Style="{StaticResource Tiny}" Margin="2,10,0,0"/>
+      </StackPanel>
+    </Grid>
+  </Border>
+
+  <!-- Main -->
+  <Grid Grid.Column="1">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="78"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="36"/>
+    </Grid.RowDefinitions>
+
+    <Ellipse Width="620" Height="620" Fill="{StaticResource GlowBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-300,-260,0" IsHitTestVisible="False"/>
+
+    <Grid Grid.Row="0" Margin="30,0,30,0">
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock x:Name="PageTitle" Text="Inicio" FontSize="21" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
+        <TextBlock x:Name="PageSubtitle" Text="Tu copia de GTA VI, lista en unos minutos." FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+        <Border x:Name="HeaderPill" Background="{StaticResource AmberSoftBrush}" BorderBrush="#3A2E18" BorderThickness="1" CornerRadius="20" Padding="11,6" Margin="0,0,8,0">
+          <StackPanel Orientation="Horizontal">
+            <Ellipse x:Name="HeaderDot" Width="6" Height="6" Fill="{StaticResource AmberBrush}" VerticalAlignment="Center"/>
+            <TextBlock x:Name="HeaderStatus" Text="Preparando" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource AmberBrush}" Margin="7,0,0,0"/>
+          </StackPanel>
+        </Border>
+        <Button x:Name="RefreshButton" Content="&#xE72C;" Style="{StaticResource IconButton}" ToolTip="Volver a comprobar el equipo"/>
+      </StackPanel>
+    </Grid>
+
+    <Grid Grid.Row="1" Margin="30,0,30,14">
+      <!-- HOME -->
+      <Grid x:Name="PageHome">
+        <ScrollViewer Style="{StaticResource SlimScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <Border Style="{StaticResource Hero}" Height="226">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="260"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="30,0,10,0">
+                  <Border x:Name="HeroBuildPill" Background="#1A2530" BorderBrush="#2A3B4D" BorderThickness="1" CornerRadius="20" Padding="10,5" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                      <Ellipse Width="5" Height="5" Fill="{StaticResource TealBrush}" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="HeroBuildText" Text="XBOX SERIES  ·  BUILD 1.0.2.1" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" Margin="7,0,0,0"/>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="GTA VI en tu PC." Style="{StaticResource H1}" Margin="0,14,0,0"/>
+                  <TextBlock Text="Flamingo64 incluye el runtime, ajusta la memoria y deja el juego listo. Tú solo eliges la carpeta del juego." Style="{StaticResource Body}" MaxWidth="560" Margin="0,9,0,0"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                    <Button x:Name="HeroPlay" Style="{StaticResource PrimaryButton}" Height="42" Padding="20,0">
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="White" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="HeroPlayText" Text="PREPARAR Y JUGAR" FontSize="12" FontWeight="SemiBold" Foreground="White" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                    <Button x:Name="HeroComponents" Content="Ver componentes" Style="{StaticResource SecondaryButton}" Height="42" Margin="10,0,0,0" Padding="18,0"/>
+                  </StackPanel>
+                </StackPanel>
+                <Grid Grid.Column="1">
+                  <Ellipse Width="196" Height="196" Stroke="#2B3C4D" StrokeThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <Ellipse Width="150" Height="150" Fill="#14FF6B4A" Stroke="#33FF6B4A" StrokeThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <TextBlock Text="64" FontSize="64" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-6,0,0">
+                    <TextBlock.Foreground>
+                      <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#FF9A5E" Offset="0"/>
+                        <GradientStop Color="#FF4F79" Offset="1"/>
+                      </LinearGradientBrush>
+                    </TextBlock.Foreground>
+                  </TextBlock>
+                  <Ellipse Width="8" Height="8" Fill="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-176,0,0"/>
+                  <Ellipse Width="5" Height="5" Fill="#5AA7FF" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="168,52,0,0"/>
+                </Grid>
+              </Grid>
+            </Border>
+
+            <Grid Margin="0,16,0,8">
+              <TextBlock Text="Puesta a punto" Style="{StaticResource H2}"/>
+              <TextBlock Text="5 pasos" FontSize="10.5" Foreground="{StaticResource DimBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+
+            <Border Style="{StaticResource Card}" Padding="0">
+              <StackPanel>
+                <Grid x:Name="StepGame" Height="56" Margin="18,0" Background="Transparent">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="40"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <Border x:Name="StepGameIconBg" Width="30" Height="30" CornerRadius="15" Background="#1A2430" VerticalAlignment="Center">
+                    <TextBlock x:Name="StepGameIcon" Text="&#xE7FC;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Juego" Style="{StaticResource H3}"/>
+                    <TextBlock x:Name="StepGameDetail" Text="Sin carpeta seleccionada" Style="{StaticResource Small}" Margin="0,1,0,0"/>
+                  </StackPanel>
+                  <Button x:Name="StepGameAction" Grid.Column="2" Content="Elegir" Style="{StaticResource LinkButton}" VerticalAlignment="Center"/>
+                </Grid>
+                <Border Height="1" Background="{StaticResource BorderSoftBrush}" Margin="18,0"/>
+                <Grid x:Name="StepFox" Height="56" Margin="18,0" Background="Transparent">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="40"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <Border x:Name="StepFoxIconBg" Width="30" Height="30" CornerRadius="15" Background="#1A2430" VerticalAlignment="Center">
+                    <TextBlock x:Name="StepFoxIcon" Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Foxhound" Style="{StaticResource H3}"/>
+                    <TextBlock x:Name="StepFoxDetail" Text="Runtime no instalado" Style="{StaticResource Small}" Margin="0,1,0,0"/>
+                  </StackPanel>
+                  <Button x:Name="StepFoxAction" Grid.Column="2" Content="Instalar" Style="{StaticResource LinkButton}" VerticalAlignment="Center"/>
+                </Grid>
+                <Border Height="1" Background="{StaticResource BorderSoftBrush}" Margin="18,0"/>
+                <Grid x:Name="StepStream" Height="56" Margin="18,0" Background="Transparent">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="40"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <Border x:Name="StepStreamIconBg" Width="30" Height="30" CornerRadius="15" Background="#1A2430" VerticalAlignment="Center">
+                    <TextBlock x:Name="StepStreamIcon" Text="&#xE8B8;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="NVIDIA Streamline" Style="{StaticResource H3}"/>
+                    <TextBlock x:Name="StepStreamDetail" Text="DLSS no disponible" Style="{StaticResource Small}" Margin="0,1,0,0"/>
+                  </StackPanel>
+                  <Button x:Name="StepStreamAction" Grid.Column="2" Content="Instalar" Style="{StaticResource LinkButton}" VerticalAlignment="Center"/>
+                </Grid>
+                <Border Height="1" Background="{StaticResource BorderSoftBrush}" Margin="18,0"/>
+                <Grid x:Name="StepProfile" Height="56" Margin="18,0" Background="Transparent">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="40"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <Border x:Name="StepProfileIconBg" Width="30" Height="30" CornerRadius="15" Background="#1A2430" VerticalAlignment="Center">
+                    <TextBlock x:Name="StepProfileIcon" Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Perfil del título" Style="{StaticResource H3}"/>
+                    <TextBlock x:Name="StepProfileDetail" Text="Faltan profile.toml y bcpack-tables.bin" Style="{StaticResource Small}" Margin="0,1,0,0"/>
+                  </StackPanel>
+                  <Button x:Name="StepProfileAction" Grid.Column="2" Content="Añadir" Style="{StaticResource LinkButton}" VerticalAlignment="Center"/>
+                </Grid>
+                <Border Height="1" Background="{StaticResource BorderSoftBrush}" Margin="18,0"/>
+                <Grid x:Name="StepMemory" Height="56" Margin="18,0" Background="Transparent">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="40"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <Border x:Name="StepMemoryIconBg" Width="30" Height="30" CornerRadius="15" Background="#1A2430" VerticalAlignment="Center">
+                    <TextBlock x:Name="StepMemoryIcon" Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Memoria" Style="{StaticResource H3}"/>
+                    <TextBlock x:Name="StepMemoryDetail" Text="Comprobando page file..." Style="{StaticResource Small}" Margin="0,1,0,0"/>
+                  </StackPanel>
+                  <Button x:Name="StepMemoryAction" Grid.Column="2" Content="Revisar" Style="{StaticResource LinkButton}" VerticalAlignment="Center"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <UniformGrid Columns="4" Margin="0,12,0,0">
+              <Border Style="{StaticResource Card}" Padding="15" Margin="0,0,5,0">
+                <StackPanel>
+                  <TextBlock Text="GPU" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="StatGpu" Text="—" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="StatGpuSub" Text="Detectando" Style="{StaticResource Tiny}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Padding="15" Margin="5,0,5,0">
+                <StackPanel>
+                  <TextBlock Text="RAM" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="StatRam" Text="—" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,4,0,0"/>
+                  <TextBlock x:Name="StatRamSub" Text="Detectando" Style="{StaticResource Tiny}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Padding="15" Margin="5,0,5,0">
+                <StackPanel>
+                  <TextBlock Text="PAGE FILE" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="StatPage" Text="—" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,4,0,0"/>
+                  <TextBlock x:Name="StatPageSub" Text="Detectando" Style="{StaticResource Tiny}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Padding="15" Margin="5,0,0,0">
+                <StackPanel>
+                  <TextBlock Text="ESPACIO LIBRE" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="StatDisk" Text="—" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,4,0,0"/>
+                  <TextBlock x:Name="StatDiskSub" Text="Detectando" Style="{StaticResource Tiny}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border Width="36" Height="36" CornerRadius="10" Background="#1A2430" VerticalAlignment="Center">
+                  <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource BlueBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="14,0,16,0" VerticalAlignment="Center">
+                  <TextBlock Text="Primer arranque" Style="{StaticResource H3}"/>
+                  <TextBlock x:Name="FirstRunText" Text="El juego traduce unos 26.700 shaders la primera vez. Puede tardar entre 10 y 40 minutos; los siguientes arranques son rápidos." Style="{StaticResource Small}" Margin="0,2,0,0"/>
+                </StackPanel>
+                <Button x:Name="PrepareShadersButton" Grid.Column="2" Content="Preparar shaders" Style="{StaticResource SecondaryButton}" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+            <Border Height="8"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+
+      <!-- SYSTEM -->
+      <Grid x:Name="PageSystem" Visibility="Collapsed">
+        <ScrollViewer Style="{StaticResource SlimScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <UniformGrid Columns="3">
+              <Border Style="{StaticResource Card}" Margin="0,0,5,10">
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE770;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource BlueBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="WINDOWS" Style="{StaticResource Label}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <TextBlock x:Name="SysWindows" Text="—" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,7,0,0"/>
+                  <TextBlock x:Name="SysWindowsSub" Text="Comprobando" Style="{StaticResource Tiny}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Margin="5,0,5,10">
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource TealBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="PROCESADOR" Style="{StaticResource Label}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <TextBlock x:Name="SysCpu" Text="—" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,7,0,0" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="SysCpuSub" Text="Comprobando" Style="{StaticResource Tiny}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Margin="5,0,0,10">
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="GRÁFICA" Style="{StaticResource Label}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <TextBlock x:Name="SysGpu" Text="—" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,7,0,0" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="SysGpuSub" Text="Comprobando" Style="{StaticResource Tiny}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Margin="0,0,5,10">
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="SysRamIcon" Text="&#xE964;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource AmberBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="MEMORIA" Style="{StaticResource Label}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <TextBlock x:Name="SysRam" Text="—" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,7,0,0"/>
+                  <TextBlock x:Name="SysRamSub" Text="Comprobando" Style="{StaticResource Tiny}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Margin="5,0,5,10">
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource BlueBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="PAGE FILE" Style="{StaticResource Label}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <TextBlock x:Name="SysPage" Text="—" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,7,0,0"/>
+                  <TextBlock x:Name="SysPageSub" Text="Comprobando" Style="{StaticResource Tiny}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Margin="5,0,0,10">
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xEDA2;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource TealBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="ALMACENAMIENTO" Style="{StaticResource Label}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <TextBlock x:Name="SysDisk" Text="—" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,7,0,0"/>
+                  <TextBlock x:Name="SysDiskSub" Text="Comprobando" Style="{StaticResource Tiny}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <Border Style="{StaticResource Card}" Margin="0,4,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="SysPageIconBg" Width="38" Height="38" CornerRadius="11" Background="{StaticResource AmberSoftBrush}" VerticalAlignment="Top">
+                  <TextBlock x:Name="SysPageIcon" Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource AmberBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="14,0,18,0">
+                  <TextBlock Text="Memoria para 16 GB" Style="{StaticResource H3}"/>
+                  <TextBlock x:Name="SysPageWarning" Text="El juego compromete unos 48 GB. Con 16 GB de RAM, el page file debe aportar 40 GB o más. Sin eso, el juego puede cerrarse al cargar la ciudad." Style="{StaticResource Body}" Margin="0,4,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                  <Button x:Name="SysPageAction" Content="Configurar 40 GB" Style="{StaticResource PrimaryButton}" Padding="14,8"/>
+                  <Button x:Name="SysPageOpen" Content="Abrir ajustes de Windows" Style="{StaticResource GhostButton}" Margin="0,4,0,0" FontSize="10"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="Prueba de GPU y DLSS" Style="{StaticResource H3}"/>
+                  <TextBlock x:Name="SysTestResult" Text="Comprueba que la tarjeta expone Shader Model 6.6 y que DLSS está disponible. Se ejecuta con el runtime de Foxhound." Style="{StaticResource Small}" Margin="0,4,0,0"/>
+                </StackPanel>
+                <Button x:Name="SysTestButton" Grid.Column="1" Content="Probar ahora" Style="{StaticResource SecondaryButton}" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+            <Border Height="8"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+
+      <!-- GAME -->
+      <Grid x:Name="PageGame" Visibility="Collapsed">
+        <ScrollViewer Style="{StaticResource SlimScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="Carpeta del juego" Style="{StaticResource H2}"/>
+                    <TextBlock Text="La carpeta que contiene game_scarlett_master.exe y los archivos .rpf. Arrástrala aquí o búscala en tus discos." Style="{StaticResource Small}" Margin="0,3,0,0"/>
+                  </StackPanel>
+                  <Border x:Name="GameStatusPill" Background="{StaticResource AmberSoftBrush}" BorderBrush="#3A2E18" BorderThickness="1" CornerRadius="20" Padding="10,5" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <TextBlock x:Name="GameStatusText" Text="Sin seleccionar" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource AmberBrush}"/>
+                  </Border>
+                </Grid>
+                <Grid Margin="0,14,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <Border Background="#0C1218" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Height="38" Padding="11,0">
+                    <TextBlock x:Name="GamePath" Text="Ninguna carpeta seleccionada" FontSize="12" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  </Border>
+                  <Button x:Name="GameBrowse" Grid.Column="1" Content="Examinar" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Height="38"/>
+                  <Button x:Name="GameAuto" Grid.Column="2" Content="Buscar" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Height="38"/>
+                  <Button x:Name="GameOpen" Grid.Column="3" Content="Abrir" Style="{StaticResource GhostButton}" Margin="6,0,0,0" Height="38"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+              <StackPanel>
+                <TextBlock Text="Verificación" Style="{StaticResource H3}" Margin="0,0,0,8"/>
+                <Grid Height="34">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="26"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock x:Name="GameCheckExeIcon" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center"/>
+                  <TextBlock Text="game_scarlett_master.exe" FontSize="11.5" Foreground="{StaticResource TextBrush}" Grid.Column="1" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="GameCheckExeDetail" Text="No comprobado" FontSize="10.5" Foreground="{StaticResource DimBrush}" Grid.Column="2" VerticalAlignment="Center"/>
+                </Grid>
+                <Grid Height="34">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="26"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock x:Name="GameCheckConfigIcon" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center"/>
+                  <TextBlock Text="MicrosoftGame.Config" FontSize="11.5" Foreground="{StaticResource TextBrush}" Grid.Column="1" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="GameCheckConfigDetail" Text="No comprobado" FontSize="10.5" Foreground="{StaticResource DimBrush}" Grid.Column="2" VerticalAlignment="Center"/>
+                </Grid>
+                <Grid Height="34">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="26"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock x:Name="GameCheckRpfIcon" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center"/>
+                  <TextBlock Text="Archivos .rpf" FontSize="11.5" Foreground="{StaticResource TextBrush}" Grid.Column="1" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="GameCheckRpfDetail" Text="No comprobado" FontSize="10.5" Foreground="{StaticResource DimBrush}" Grid.Column="2" VerticalAlignment="Center"/>
+                </Grid>
+                <Grid Height="34">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="26"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock x:Name="GameCheckSizeIcon" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center"/>
+                  <TextBlock Text="Tamaño de la instalación" FontSize="11.5" Foreground="{StaticResource TextBrush}" Grid.Column="1" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="GameCheckSizeDetail" Text="No comprobado" FontSize="10.5" Foreground="{StaticResource DimBrush}" Grid.Column="2" VerticalAlignment="Center"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Grid Margin="0,12,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource Card}" Margin="0,0,6,0">
+                <StackPanel>
+                  <TextBlock Text="BUILD DETECTADA" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="GameBuildTitle" Text="—" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,6,0,0"/>
+                  <TextBlock x:Name="GameBuildDetails" Text="Selecciona la carpeta del juego." Style="{StaticResource Small}" Margin="0,3,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Margin="6,0,0,0">
+                <StackPanel>
+                  <TextBlock Text="RECOMENDACIONES" Style="{StaticResource Label}"/>
+                  <TextBlock Text="SSD con 220 GB para el juego y 10 GB para cachés. Evita discos externos USB y unidades de red." Style="{StaticResource Small}" Margin="0,7,0,0"/>
+                  <TextBlock Text="Cierra overlays, antivirus agresivos y grabadores antes de jugar." Style="{StaticResource Small}" Margin="0,4,0,0"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Border Height="8"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+
+      <!-- COMPONENTS -->
+      <Grid x:Name="PageComponents" Visibility="Collapsed">
+        <ScrollViewer Style="{StaticResource SlimScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <Border Style="{StaticResource Card}">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border Width="46" Height="46" CornerRadius="12" Background="#1A2430" VerticalAlignment="Top">
+                  <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="14,0,16,0">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Foxhound" Style="{StaticResource H2}" VerticalAlignment="Center"/>
+                    <Border x:Name="FoxStatusPill" Background="{StaticResource AmberSoftBrush}" BorderBrush="#3A2E18" BorderThickness="1" CornerRadius="20" Padding="8,3" Margin="10,2,0,0" VerticalAlignment="Center">
+                      <TextBlock x:Name="FoxStatusText" Text="No instalado" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource AmberBrush}"/>
+                    </Border>
+                  </StackPanel>
+                  <TextBlock x:Name="FoxDetail" Text="Runtime de compatibilidad incluido en el launcher. Se verifica su hash." Style="{StaticResource Small}" Margin="0,4,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                  <Button x:Name="FoxAction" Content="Instalar" Style="{StaticResource PrimaryButton}" Padding="16,8"/>
+                  <Button x:Name="FoxFolder" Content="Abrir carpeta" Style="{StaticResource GhostButton}" Margin="0,3,0,0" FontSize="10"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border Width="46" Height="46" CornerRadius="12" Background="#10241F" VerticalAlignment="Top">
+                  <TextBlock Text="&#xE8B8;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource TealBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="14,0,16,0">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="NVIDIA Streamline" Style="{StaticResource H2}" VerticalAlignment="Center"/>
+                    <Border x:Name="StreamStatusPill" Background="{StaticResource AmberSoftBrush}" BorderBrush="#3A2E18" BorderThickness="1" CornerRadius="20" Padding="8,3" Margin="10,2,0,0" VerticalAlignment="Center">
+                      <TextBlock x:Name="StreamStatusText" Text="No instalado" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource AmberBrush}"/>
+                    </Border>
+                  </StackPanel>
+                  <TextBlock x:Name="StreamDetail" Text="Habilita DLSS, pero el preset nativo no lo usa. Viene incluido en el launcher." Style="{StaticResource Small}" Margin="0,4,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                  <Button x:Name="StreamAction" Content="Instalar" Style="{StaticResource PrimaryButton}" Padding="16,8"/>
+                  <Button x:Name="StreamImport" Content="Importar ZIP" Style="{StaticResource GhostButton}" Margin="0,3,0,0" FontSize="10"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <Border x:Name="D3D12Card" Style="{StaticResource Card}" Margin="0,10,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border Width="46" Height="46" CornerRadius="12" Background="#1A2430" VerticalAlignment="Top">
+                  <TextBlock Text="&#xE7F8;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource BlueBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="14,0,16,0">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="D3D12 Agility SDK" Style="{StaticResource H2}" VerticalAlignment="Center"/>
+                    <Border x:Name="D3D12StatusPill" Background="{StaticResource AmberSoftBrush}" BorderBrush="#3A2E18" BorderThickness="1" CornerRadius="20" Padding="8,3" Margin="10,2,0,0" VerticalAlignment="Center">
+                      <TextBlock x:Name="D3D12StatusText" Text="Comprobando" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource AmberBrush}"/>
+                    </Border>
+                  </StackPanel>
+                  <TextBlock x:Name="D3D12Detail" Text="Solo necesario en Windows 10. Windows 11 ya incluye el runtime moderno." Style="{StaticResource Small}" Margin="0,4,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                  <Button x:Name="D3D12Action" Content="Descargar" Style="{StaticResource SecondaryButton}" Padding="14,8"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <Border x:Name="DownloadPanel" Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="Collapsed">
+              <StackPanel>
+                <Grid>
+                  <StackPanel>
+                    <TextBlock x:Name="DownloadTitle" Text="Descargando Foxhound" Style="{StaticResource H3}"/>
+                    <TextBlock x:Name="DownloadDetail" Text="0 MB de 0 MB" Style="{StaticResource Tiny}" Margin="0,2,0,0"/>
+                  </StackPanel>
+                  <TextBlock x:Name="DownloadPercent" Text="0%" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </Grid>
+                <ProgressBar x:Name="DownloadProgress" Style="{StaticResource Progress}" Margin="0,12,0,0" Minimum="0" Maximum="100" Value="0"/>
+                <Grid Margin="0,8,0,0">
+                  <TextBlock x:Name="DownloadSpeed" Text="—" Style="{StaticResource Tiny}"/>
+                  <Button x:Name="DownloadCancel" Content="Cancelar" Style="{StaticResource GhostButton}" HorizontalAlignment="Right" FontSize="10" Padding="8,2"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <Border Height="8"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+
+      <!-- PROFILE -->
+      <Grid x:Name="PageProfile" Visibility="Collapsed">
+        <ScrollViewer Style="{StaticResource SlimScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <Grid>
+              <StackPanel>
+                <TextBlock Text="Archivos del perfil" Style="{StaticResource H2}"/>
+                <TextBlock Text="Dos archivos que adaptan esta build a Foxhound: resolución, DLSS, luz y texturas BCPack. Vienen incluidos y se instalan solos." Style="{StaticResource Small}" Margin="0,3,0,0"/>
+              </StackPanel>
+              <Border x:Name="ProfileStatusPill" Background="{StaticResource AmberSoftBrush}" BorderBrush="#3A2E18" BorderThickness="1" CornerRadius="20" Padding="10,5" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <TextBlock x:Name="ProfileStatusText" Text="Faltan archivos" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource AmberBrush}"/>
+              </Border>
+            </Grid>
+
+            <Border x:Name="ProfileDrop" Style="{StaticResource Card}" Margin="0,12,0,0" Height="148" Background="#0D131A" AllowDrop="True">
+              <Grid>
+                <Rectangle Stroke="#2A3948" StrokeThickness="1" StrokeDashArray="4 4" RadiusX="10" RadiusY="10" IsHitTestVisible="False"/>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <TextBlock Text="&#xE8E5;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center"/>
+                  <TextBlock x:Name="ProfileDropTitle" Text="Reemplazar el perfil (opcional)" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                  <TextBlock x:Name="ProfileDropDetail" Text="Ya vienen incluidos. Arrastra otros dos archivos solo si quieres cambiarlos." Style="{StaticResource Tiny}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+                    <Button x:Name="ProfileBrowse" Content="Elegir otros archivos" Style="{StaticResource SecondaryButton}" Padding="14,7"/>
+                    <Button x:Name="ProfileSearch" Content="Buscar en Descargas" Style="{StaticResource GhostButton}" Margin="6,0,0,0"/>
+                  </StackPanel>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="0">
+              <StackPanel>
+                <Grid Height="58" Margin="18,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="34"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock x:Name="ProfileTomlIcon" Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="ProfileTomlName" Text="profile.toml" Style="{StaticResource H3}"/>
+                    <TextBlock x:Name="ProfileTomlDetail" Text="Sin instalar" Style="{StaticResource Tiny}" Margin="0,1,0,0"/>
+                  </StackPanel>
+                  <TextBlock x:Name="ProfileTomlCheck" Grid.Column="2" Text="" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource TealBrush}" VerticalAlignment="Center"/>
+                </Grid>
+                <Border Height="1" Background="{StaticResource BorderSoftBrush}" Margin="18,0"/>
+                <Grid Height="58" Margin="18,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="34"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock x:Name="ProfileTablesIcon" Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="ProfileTablesName" Text="bcpack-tables.bin" Style="{StaticResource H3}"/>
+                    <TextBlock x:Name="ProfileTablesDetail" Text="Sin instalar" Style="{StaticResource Tiny}" Margin="0,1,0,0"/>
+                  </StackPanel>
+                  <TextBlock x:Name="ProfileTablesCheck" Grid.Column="2" Text="" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource TealBrush}" VerticalAlignment="Center"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+              <StackPanel>
+                <TextBlock Text="Perfil incluido con el launcher" Style="{StaticResource H3}"/>
+                <TextBlock Text="El launcher instala automáticamente profile.toml y bcpack-tables.bin, validados para la build 1.0.2.1. No hay que buscar nada ni descargar nada aparte. La zona de arriba solo sirve para reemplazarlos por otra versión." Style="{StaticResource Body}" Margin="0,5,0,0"/>
+                <Grid Margin="0,12,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock Text="BUILD ESPERADA" Style="{StaticResource Label}"/>
+                    <TextBlock x:Name="ProfileHashText" Text="b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93" FontFamily="Consolas" FontSize="10.5" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
+                  </StackPanel>
+                  <Border Grid.Column="1" Background="{StaticResource TealSoftBrush}" BorderBrush="#1D4A3E" BorderThickness="1" CornerRadius="20" Padding="9,4" VerticalAlignment="Center">
+                    <TextBlock Text="INCLUIDO" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource TealBrush}"/>
+                  </Border>
+                </Grid>
+                <TextBlock x:Name="ProfileWarning" Text="" Foreground="{StaticResource AmberBrush}" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+              </StackPanel>
+            </Border>
+            <Border Height="8"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+
+      <!-- SETTINGS -->
+      <Grid x:Name="PageSettings" Visibility="Collapsed">
+        <ScrollViewer Style="{StaticResource SlimScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <TextBlock Text="Preset" Style="{StaticResource H3}" Margin="0,0,0,8"/>
+            <UniformGrid Columns="3">
+              <RadioButton x:Name="PresetS" GroupName="Preset" Style="{StaticResource PresetRadio}" Margin="0,0,5,0">
+                <StackPanel>
+                  <Border Background="{StaticResource TealSoftBrush}" BorderBrush="#1D4A3E" BorderThickness="1" CornerRadius="20" Padding="7,3" HorizontalAlignment="Left">
+                    <TextBlock Text="RECOMENDADO · 16 GB" FontSize="8.5" FontWeight="SemiBold" Foreground="{StaticResource TealBrush}"/>
+                  </Border>
+                  <TextBlock Text="Series S · 30 nativo" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,9,0,0"/>
+                  <TextBlock Text="1080p · sin DLSS · 30 fps" Style="{StaticResource Tiny}" Margin="0,3,0,0"/>
+                  <TextBlock Text="30 fps nativos, sin upscaling ni frame generation. La opción más segura con 16 GB." Style="{StaticResource Small}" Margin="0,7,0,0"/>
+                </StackPanel>
+              </RadioButton>
+              <RadioButton x:Name="PresetX" GroupName="Preset" Style="{StaticResource PresetRadio}" Margin="5,0,5,0">
+                <StackPanel>
+                  <Border Background="#1A2430" BorderBrush="#2A3B4D" BorderThickness="1" CornerRadius="20" Padding="7,3" HorizontalAlignment="Left">
+                    <TextBlock Text="RENDIMIENTO" FontSize="8.5" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"/>
+                  </Border>
+                  <TextBlock Text="Series X · 60+ nativo" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,9,0,0"/>
+                  <TextBlock Text="1440p · sin DLSS · sin límite" Style="{StaticResource Tiny}" Margin="0,3,0,0"/>
+                  <TextBlock Text="60+ fps nativos; si la RAM aprieta, baja a 1080p." Style="{StaticResource Small}" Margin="0,7,0,0"/>
+                </StackPanel>
+              </RadioButton>
+              <RadioButton x:Name="PresetCustom" GroupName="Preset" Style="{StaticResource PresetRadio}" Margin="5,0,0,0">
+                <StackPanel>
+                  <Border Background="#1A2430" BorderBrush="#2A3B4D" BorderThickness="1" CornerRadius="20" Padding="7,3" HorizontalAlignment="Left">
+                    <TextBlock Text="MANUAL" FontSize="8.5" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"/>
+                  </Border>
+                  <TextBlock Text="Personalizado" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,9,0,0"/>
+                  <TextBlock Text="Elige cada ajuste abajo" Style="{StaticResource Tiny}" Margin="0,3,0,0"/>
+                  <TextBlock Text="Para probar DLSS, texturas o memoria." Style="{StaticResource Small}" Margin="0,7,0,0"/>
+                </StackPanel>
+              </RadioButton>
+            </UniformGrid>
+
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+              <StackPanel>
+                <TextBlock Text="Imagen y rendimiento" Style="{StaticResource H3}"/>
+                <TextBlock Text="DLSS" Style="{StaticResource Label}" Margin="0,14,0,6"/>
+                <WrapPanel>
+                  <RadioButton x:Name="DlssOff" GroupName="Dlss" Style="{StaticResource PillRadio}" Content="Off"/>
+                  <RadioButton x:Name="DlssDlaa" GroupName="Dlss" Style="{StaticResource PillRadio}" Content="DLAA"/>
+                  <RadioButton x:Name="DlssQuality" GroupName="Dlss" Style="{StaticResource PillRadio}" Content="Quality"/>
+                  <RadioButton x:Name="DlssBalanced" GroupName="Dlss" Style="{StaticResource PillRadio}" Content="Balanced"/>
+                  <RadioButton x:Name="DlssPerformance" GroupName="Dlss" Style="{StaticResource PillRadio}" Content="Performance"/>
+                  <RadioButton x:Name="DlssUltra" GroupName="Dlss" Style="{StaticResource PillRadio}" Content="Ultra Performance"/>
+                </WrapPanel>
+                <TextBlock Text="RESOLUCIÓN" Style="{StaticResource Label}" Margin="0,8,0,6"/>
+                <WrapPanel>
+                  <RadioButton x:Name="Res1080" GroupName="Res" Style="{StaticResource PillRadio}" Content="1080p · Series S"/>
+                  <RadioButton x:Name="Res1440" GroupName="Res" Style="{StaticResource PillRadio}" Content="1440p · Series X"/>
+                </WrapPanel>
+                <TextBlock Text="LÍMITE DE FPS" Style="{StaticResource Label}" Margin="0,8,0,6"/>
+                <WrapPanel>
+                  <RadioButton x:Name="FpsTitle" GroupName="Fps" Style="{StaticResource PillRadio}" Content="30 fps (nativo)"/>
+                  <RadioButton x:Name="Fps40" GroupName="Fps" Style="{StaticResource PillRadio}" Content="40 fps"/>
+                  <RadioButton x:Name="Fps60" GroupName="Fps" Style="{StaticResource PillRadio}" Content="60 fps"/>
+                  <RadioButton x:Name="FpsNone" GroupName="Fps" Style="{StaticResource PillRadio}" Content="Sin límite"/>
+                </WrapPanel>
+                <TextBlock Text="TEXTURAS" Style="{StaticResource Label}" Margin="0,8,0,6"/>
+                <WrapPanel>
+                  <RadioButton x:Name="TexAuto" GroupName="Tex" Style="{StaticResource PillRadio}" Content="Auto"/>
+                  <RadioButton x:Name="TexSharp" GroupName="Tex" Style="{StaticResource PillRadio}" Content="Todo el detalle"/>
+                  <RadioButton x:Name="TexOnDemand" GroupName="Tex" Style="{StaticResource PillRadio}" Content="Bajo demanda"/>
+                </WrapPanel>
+                <TextBlock Text="MEMORIA DEL PC" Style="{StaticResource Label}" Margin="0,8,0,6"/>
+                <WrapPanel>
+                  <RadioButton x:Name="MemNormal" GroupName="Mem" Style="{StaticResource PillRadio}" Content="Normal"/>
+                  <RadioButton x:Name="MemSave" GroupName="Mem" Style="{StaticResource PillRadio}" Content="Ahorrar memoria (16 GB)"/>
+                </WrapPanel>
+                <TextBlock Text="PREPARAR SHADERS" Style="{StaticResource Label}" Margin="0,8,0,6"/>
+                <WrapPanel>
+                  <RadioButton x:Name="PrepYes" GroupName="Prep" Style="{StaticResource PillRadio}" Content="Antes del primer arranque (recomendado)"/>
+                  <RadioButton x:Name="PrepNo" GroupName="Prep" Style="{StaticResource PillRadio}" Content="Iniciar directamente"/>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+              <StackPanel>
+                <TextBlock Text="Avanzado" Style="{StaticResource H3}"/>
+                <Grid Margin="0,12,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock Text="CARPETA DE CACHÉ" Style="{StaticResource Label}"/>
+                    <TextBlock x:Name="CachePath" Text="—" FontFamily="Consolas" FontSize="10.5" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="CacheChange" Content="Cambiar" Style="{StaticResource SecondaryButton}" Padding="12,7"/>
+                    <Button x:Name="OpenData" Content="Abrir datos" Style="{StaticResource GhostButton}" Margin="6,0,0,0"/>
+                  </StackPanel>
+                </Grid>
+                <TextBlock x:Name="SettingsNote" Text="Los cambios se guardan solos y se aplican al siguiente arranque." Style="{StaticResource Tiny}" Margin="0,12,0,0"/>
+              </StackPanel>
+            </Border>
+            <Border Height="8"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+
+      <!-- LOG -->
+      <Grid x:Name="PageLog" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid Margin="0,0,0,10">
+          <StackPanel>
+            <TextBlock Text="Registro" Style="{StaticResource H2}"/>
+            <TextBlock x:Name="LogPath" Text="—" Style="{StaticResource Tiny}" Margin="0,3,0,0"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <Button x:Name="LogCopy" Content="Copiar diagnóstico" Style="{StaticResource SecondaryButton}" Padding="12,7"/>
+            <Button x:Name="LogOpenFolder" Content="Abrir carpeta" Style="{StaticResource GhostButton}" Margin="6,0,0,0"/>
+            <Button x:Name="LogClear" Content="Limpiar" Style="{StaticResource GhostButton}" Margin="2,0,0,0"/>
+          </StackPanel>
+        </Grid>
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" Background="#080C10">
+          <RichTextBox x:Name="LogBox" Background="Transparent" BorderThickness="0" Foreground="{StaticResource MutedBrush}"
+                       FontFamily="Cascadia Mono, Consolas" FontSize="11" IsReadOnly="True" IsDocumentEnabled="True"
+                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="14"
+                       CaretBrush="Transparent" SelectionBrush="#33FF6B4A">
+            <RichTextBox.Document>
+              <FlowDocument PagePadding="0" LineHeight="17"/>
+            </RichTextBox.Document>
+          </RichTextBox>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <Grid Grid.Row="2" Margin="30,0,30,0">
+      <TextBlock x:Name="FooterLeft" Text="Flamingo64 no incluye el juego. Usa una copia legal." FontSize="9.5" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center"/>
+      <TextBlock x:Name="FooterRight" Text="" FontSize="9.5" Foreground="{StaticResource DimBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+    </Grid>
+  </Grid>
+
+  <!-- Toast -->
+  <Border x:Name="Toast" Grid.ColumnSpan="2" Background="#16212C" BorderBrush="#2A3948" BorderThickness="1" CornerRadius="10" Padding="14,10" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,26,26" Visibility="Collapsed" Opacity="0">
+    <StackPanel Orientation="Horizontal">
+      <TextBlock x:Name="ToastIcon" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource TealBrush}" VerticalAlignment="Center"/>
+      <TextBlock x:Name="ToastText" Text="Listo" FontSize="11.5" Foreground="{StaticResource TextBrush}" Margin="9,0,0,0" VerticalAlignment="Center"/>
+    </StackPanel>
+  </Border>
+
+  <!-- Overlay -->
+  <Grid x:Name="Overlay" Grid.ColumnSpan="2" Background="#D905080B" Visibility="Collapsed">
+    <Border Width="560" Style="{StaticResource Card}" Padding="26" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#10171F" BorderBrush="#2A3948">
+      <StackPanel>
+        <Grid Height="58">
+          <Ellipse x:Name="OverlaySpinner" Width="46" Height="46" Stroke="#2A3948" StrokeThickness="3" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+          <Ellipse x:Name="OverlaySpinnerArc" Width="46" Height="46" Stroke="{StaticResource AccentBrush}" StrokeThickness="3" StrokeDashArray="18 80" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Left" VerticalAlignment="Top" RenderTransformOrigin="0.5,0.5">
+            <Ellipse.RenderTransform>
+              <RotateTransform x:Name="OverlaySpin"/>
+            </Ellipse.RenderTransform>
+          </Ellipse>
+          <TextBlock x:Name="OverlayGlyph" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="{StaticResource TealBrush}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="13,13,0,0" Visibility="Collapsed"/>
+        </Grid>
+        <TextBlock x:Name="OverlayTitle" Text="Preparando" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,14,0,0"/>
+        <TextBlock x:Name="OverlayDetail" Text="Comprobando el equipo..." Style="{StaticResource Body}" Margin="0,5,0,0"/>
+        <ProgressBar x:Name="OverlayProgress" Style="{StaticResource Progress}" Margin="0,18,0,0" Minimum="0" Maximum="100" Value="0" Visibility="Collapsed"/>
+        <TextBlock x:Name="OverlayProgressText" Text="" Style="{StaticResource Tiny}" Margin="0,6,0,0" Visibility="Collapsed"/>
+        <TextBlock x:Name="OverlayLog" Text="" FontFamily="Cascadia Mono, Consolas" FontSize="10" Foreground="{StaticResource DimBrush}" Margin="0,12,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+          <Button x:Name="OverlayCancel" Content="Cancelar" Style="{StaticResource GhostButton}"/>
+          <Button x:Name="OverlayClose" Content="Cerrar" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Padding="18,8" Visibility="Collapsed"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Grid>

@@ -1,0 +1,95 @@
+# PROGRESO — Flamingo64 Launcher
+
+> Estado durable del proyecto. Actualizar al terminar cada sesión.
+> Última actualización: 2026-12-03
+
+## Objetivo
+Publicar un único `Flamingo64.exe` que prepare y ejecute GTA VI build Xbox Series 1.0.2.1 en
+el PC objetivo: RTX 5070 12 GB, Ryzen 7 9800X3D y **16 GB de RAM**. El suelo es 30 fps
+nativos a 1080p, sin DLSS ni frame generation; la meta es superar 60 fps nativos a 1440p.
+
+## No-objetivos
+- No incluye el juego ni lo descarga.
+- No modifica el build del juego.
+- No exige 32 GB de RAM: el diseño es para 16 GB + page file de 40 GB.
+- No usa DLSS ni frame generation en los presets nativos.
+- No promete 60 fps en todas las escenas; el rendimiento real se mide en la máquina objetivo.
+
+## Estado
+### Hecho
+- UI WPF completa (`src/Launcher/Ui.xaml`) y motor (`Core.cs`, `MainWindow.cs`, `Program.cs`).
+- Compila con `csc.exe` de .NET Framework 4.8 sin SDK ni MSBuild.
+- Capturas de las 7 páginas en `artifacts/screenshots/` y captura real con el juego detectado.
+- Presets nativos:
+  - Series S · 30 nativo: 1080p, DLSS off, 30 fps, `pc_memory=save`.
+  - Series X · 60+ nativo: 1440p, DLSS off, sin límite, `pc_memory=save`.
+- Payload de 65,2 MB con Foxhound 0.8.3.5, Streamline 2.14.16, perfil 0.8.3, tablas BCPack
+  y D3D12, sin `streamline\bin\x64\development`.
+- Extracción probada en `artifacts/test-extract`: 30 archivos, 136,5 MB, hashes correctos.
+- Detección real del juego probada: GTA VI 1.0.2.1, TitleId 7952987A, Scarlett, 12 RPFs,
+  121,6 GB, `Valid=True`.
+- `launcher.ini` probado con override `FLAMINGO64_FOXHOUND_INI`:
+  `resolution=1080`, `dlss=off`, `fps=title`, `pc_memory=save`, `framegen=0`.
+  Preset 60+: `resolution=1440`, `dlss=off`, `fps=none`, `pc_memory=save`.
+- README, requisitos y avisos reescritos para el launcher único.
+
+### Siguiente
+1. Revisar el diff completo y hacer el commit inicial.
+2. Crear la release `v1.0.0` en `DrFarra/Flamingo64` con `dist/Flamingo64.exe`.
+3. En la máquina objetivo (RTX 5070), ejecutar el flujo real: page file, `--prepare`,
+   primer arranque y medir 30/60 fps nativos.
+
+## Comandos
+```powershell
+# Compilar sin payload (iteración de UI)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -NoPayload
+
+# Crear payload desde el paquete local
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\build-payload.ps1 `
+  -Source "<ruta>\Flamingo64\Para-PC-Objetivo\Foxhound"
+
+# Compilar el ejecutable final con payload
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+
+# Captura de una página en modo demo
+Start-Process .\dist\Flamingo64.exe -ArgumentList '--demo --screenshot="C:\ruta\home.png" --page=home' -Wait
+
+# Prueba de extracción en carpeta limpia (sin tocar %LOCALAPPDATA%)
+$env:FLAMINGO64_HOME = "C:\ruta\test-extract"
+$env:TMP = "C:\ruta\tmp"; $env:TEMP = "C:\ruta\tmp"
+Start-Process .\dist\Flamingo64.exe
+```
+
+## Decisiones
+- WPF sobre .NET Framework 4.8, compilado con `csc.exe`; XAML en runtime con `XamlReader`.
+- Repo privado: el launcher embebe Foxhound, Streamline, perfil y tablas para que el usuario
+  descargue un solo archivo.
+- Foxhound sigue siendo el runner; el launcher solo orquesta.
+- El page file se fija en 40960 MB y se configura con PowerShell elevado.
+- `launcher.ini` se escribe en `%LOCALAPPDATA%\foxhound\launcher.ini`; para pruebas existe
+  `FLAMINGO64_FOXHOUND_INI`.
+- El payload se extrae en `%LOCALAPPDATA%\Flamingo64` (override: `FLAMINGO64_HOME`).
+
+## Evidencia de verificación
+- `dist/Flamingo64.exe`: 65,4 MB con payload embebido.
+- `Foxhound.exe` SHA-256: `67F7BD86701A588FD7DF55D333B9CB48776DAD85FB20CBC9618BA40C435E291A`.
+- `victory.exe` SHA-256: `3006CBDEB0541705CB13C814BCB8D2392E6A08E4EB273222EB3535DB2DD62968`.
+- Captura real: `artifacts/screenshots/live-ready.png` (juego detectado, componentes listos).
+- La extracción no creó nada en `%LOCALAPPDATA%\Flamingo64` ni tocó `launcher.ini`.
+
+## Bloqueos / riesgos
+- Este PC de desarrollo tiene Intel UHD (SM 6.5): no puede ejecutar el juego ni completar
+  `--prepare`. La validación de FPS y shaders queda pendiente en la RTX 5070.
+- El perfil oficial 0.8.3.5 con `interface_canvas` y `pipelines.bin` no está disponible; se
+  usa el perfil 0.8.3 validado.
+- `--prepare` puede tardar 10–40 min y no se puede probar aquí.
+- El preset de 1440p nativo es un objetivo; si los 16 GB aprietan, usar 1080p.
+
+## Archivos clave
+- `src/Launcher/Ui.xaml` — interfaz.
+- `src/Launcher/Core.cs` — detección, payload, configuración, page file.
+- `src/Launcher/MainWindow.cs` — wiring y vistas.
+- `src/Launcher/Program.cs` — entrada, `--demo`, `--screenshot`.
+- `build.ps1` — compilación.
+- `tools/build-payload.ps1` — empaquetado con carpeta `Foxhound\` en la raíz.
+- `dist/Flamingo64.exe` — salida (no versionada).
