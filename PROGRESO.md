@@ -25,19 +25,26 @@ nativos a 1080p, sin DLSS ni frame generation; la meta es superar 60 fps nativos
   - Series X · 60+ nativo: 1440p, DLSS off, sin límite, `pc_memory=save`.
 - Payload de 65,2 MB con Foxhound 0.8.3.5, Streamline 2.14.16, perfil 0.8.3, tablas BCPack
   y D3D12, sin `streamline\bin\x64\development`.
-- Extracción probada en `artifacts/test-extract`: 30 archivos, 136,5 MB, hashes correctos.
+- Extracción probada en `artifacts/test-extract` y `artifacts/test-final`: 30 archivos,
+  136,5 MB, hashes correctos, sin `development`.
 - Detección real del juego probada: GTA VI 1.0.2.1, TitleId 7952987A, Scarlett, 12 RPFs,
   121,6 GB, `Valid=True`.
 - `launcher.ini` probado con override `FLAMINGO64_FOXHOUND_INI`:
   `resolution=1080`, `dlss=off`, `fps=title`, `pc_memory=save`, `framegen=0`.
   Preset 60+: `resolution=1440`, `dlss=off`, `fps=none`, `pc_memory=save`.
 - README, requisitos y avisos reescritos para el launcher único.
+- Release **v1.0.0** publicada en GitHub con `Flamingo64.exe` (68.618.752 bytes).
+- Asset de la release descargado y verificado:
+  SHA-256 `F86330867B61E52BFE8296050AD5BD35D91BBED8E3B4535C87C8B0463B221C1D`.
+- El `.exe` descargado de la release arranca y genera captura correctamente.
 
 ### Siguiente
-1. Revisar el diff completo y hacer el commit inicial.
-2. Crear la release `v1.0.0` en `DrFarra/Flamingo64` con `dist/Flamingo64.exe`.
-3. En la máquina objetivo (RTX 5070), ejecutar el flujo real: page file, `--prepare`,
+1. En la máquina objetivo (RTX 5070), ejecutar el flujo real: page file, `--prepare`,
    primer arranque y medir 30/60 fps nativos.
+2. Si el preset de 1440p nativo no mantiene 60 fps por RAM, ajustar a 1080p nativo y
+   documentar la cifra real.
+3. Opcional: añadir un botón de diagnóstico de rendimiento con contador de FPS de Foxhound
+   (`fps_counter=on`) para medir sin depender de overlays externos.
 
 ## Comandos
 ```powershell
@@ -71,11 +78,15 @@ Start-Process .\dist\Flamingo64.exe
 - El payload se extrae en `%LOCALAPPDATA%\Flamingo64` (override: `FLAMINGO64_HOME`).
 
 ## Evidencia de verificación
+- Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
+- Release: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
 - `dist/Flamingo64.exe`: 65,4 MB con payload embebido.
+- SHA-256 del `.exe` publicado: `F86330867B61E52BFE8296050AD5BD35D91BBED8E3B4535C87C8B0463B221C1D`.
 - `Foxhound.exe` SHA-256: `67F7BD86701A588FD7DF55D333B9CB48776DAD85FB20CBC9618BA40C435E291A`.
 - `victory.exe` SHA-256: `3006CBDEB0541705CB13C814BCB8D2392E6A08E4EB273222EB3535DB2DD62968`.
 - Captura real: `artifacts/screenshots/live-ready.png` (juego detectado, componentes listos).
 - La extracción no creó nada en `%LOCALAPPDATA%\Flamingo64` ni tocó `launcher.ini`.
+- El `.exe` descargado de la release vuelve a generar `artifacts/screenshots/release-check.png`.
 
 ## Bloqueos / riesgos
 - Este PC de desarrollo tiene Intel UHD (SM 6.5): no puede ejecutar el juego ni completar
