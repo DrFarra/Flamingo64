@@ -78,6 +78,7 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
 - Release **v1.0.7** publicada: se elimina la Fase A de 40 GB y el requisito de 52 GB.
   Asset de 68.660.736 bytes, SHA-256
   `DE9A34BD82FCBD17AA878491CE6F4B4BFECB2F5B217249E3FD9392AE37E4C342`, versión 1.0.7.0.
+  Asset descargado de GitHub con el mismo tamaño y hash; arranca en modo demo.
   - `SysInfo` calcula `CommitReachGb` (RAM + lo que el page file podría crecer: 3x RAM o
     un octavo del disco, con el espacio libre real) y `MemoryReady` ya no exige 40 GB.
   - El page file por defecto es el de Windows; `PageFile.ConfigureManaged` lo devuelve a
@@ -183,6 +184,13 @@ Start-Process .\dist\Flamingo64.exe
   `E5B8B4089ED6D97B51E8A758DE6F37362E533EE3EB047935D32EFAC76421FA2D`, descargado de
   GitHub con el mismo tamaño, versión 1.0.6.0 y hash; arranca en modo demo
   (`artifacts/screenshots/release-1.0.6-downloaded.png`).
+- **v1.0.7**: asset de 68.660.736 bytes, SHA-256
+  `DE9A34BD82FCBD17AA878491CE6F4B4BFECB2F5B217249E3FD9392AE37E4C342`, descargado de
+  GitHub con el mismo tamaño, versión 1.0.7.0 y hash; arranca en modo demo
+  (`artifacts/release-v107/release-demo.png`).
+- Launcher **v1.0.7**: extracción limpia en `artifacts/extract-v107-release`: 31 archivos
+  (30 + marcador), 141.739.222 bytes, `.payload` = 2, `victory.exe` `60DC3819…3D3EB0`,
+  `Foxhound.exe` `67F7BD86…E291A` y perfil `921A8B44…550BA`.
 - Launcher **v1.0.6**: extracción limpia en `artifacts/test-extract-v106-final`: 30 archivos,
   141.739.221 bytes, `.payload` = 2, `victory.exe` `60DC3819…3D3EB0`, `Foxhound.exe`
   `67F7BD86…E291A` y perfil `921A8B44…550BA`.
