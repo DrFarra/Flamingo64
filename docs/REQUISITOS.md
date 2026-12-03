@@ -9,14 +9,15 @@ resume lo que necesita el equipo para que el launcher pueda dejar el juego listo
 |---|---|---|
 | CPU | Ryzen 7 9800X3D (x64 con AVX2) | Sin AVX2, `victory.exe` no arranca. |
 | GPU | NVIDIA RTX 5070 12 GB | Necesita Shader Model 6.6 y mesh shaders. |
-| RAM | **16 GB** | El launcher está ajustado a 16 GB, no a 32. |
+| RAM | **16 GB** | Objetivo del proyecto. Foxhound recomienda 32 GB; el launcher compensa con page file. |
 | Page file | **40 GB en SSD** | RAM + page file = 56 GB comprometibles. |
 | Almacenamiento | Juego + 45 GB libres | Caché de shaders, pipelines y page file. |
 | Sistema | Windows 11 x64 | Windows 10 22H2 también, con el D3D12 incluido. |
 
-No hace falta ampliar a 32 GB. El juego compromete unos 48 GB; con 16 GB de RAM el page file
-aporta el resto. Lo que no se puede negociar es que ese page file esté en un **SSD** y tenga
-40 GB fijos.
+El diseño no exige ampliar a 32 GB, pero conviene saber lo que pasa: Foxhound retiene entre
+22 y 25 GB y una partida compromete unos 48 GB. Con 16 GB de RAM el page file aporta el resto,
+así que el juego no se cierra, pero **puede paginar y dar tirones**. Lo que no se puede
+negociar es que ese page file esté en un **SSD** y tenga 40 GB fijos.
 
 ## Software
 
@@ -45,28 +46,45 @@ aporta el resto. Lo que no se puede negociar es que ese page file esté en un **
 
 | RAM | Page file | Total comprometible | Resultado |
 |---|---|---|---|
-| 16 GB | 40 GB fijo en SSD | 56 GB | Configuración objetivo. |
+| 16 GB | 40 GB fijo en SSD | 56 GB | Configuración objetivo: no se cierra, pero puede paginar. |
 | 16 GB | 32 GB | 48 GB | Justo; puede fallar en escenas pesadas. |
 | 16 GB | Gestionado por Windows | Variable | Normalmente insuficiente. |
-| 32 GB | 20 GB | 52 GB | También sirve, pero no es el objetivo. |
+| 32 GB | 20 GB | 52 GB | También sirve; menos paginación, pero no es el objetivo. |
 
 El launcher detecta el page file actual. Si no llega, ofrece configurar 40 GB en la unidad
-con más espacio libre y pide permisos de administrador. El cambio requiere reiniciar Windows.
+con más espacio libre, **prefiriendo un SSD**, y pide permisos de administrador. El cambio
+requiere reiniciar Windows. Si el page file actual está en un HDD, la página **Equipo** avisa.
 
 ## Presets
 
 | Preset | Resolución | DLSS / FSR | Frame generation | Límite | Memoria |
 |---|---|---|---|---|---|
-| Series S · 30 nativo | 1080p | No | No | 30 fps | Ahorrar |
+| Series X · 30 nativo | 1440p | No | No | 30 fps | Ahorrar |
 | Series X · 60+ nativo | 1440p | No | No | Sin límite | Ahorrar |
+| Series S · 30 seguro | 1080p | No | No | 30 fps | Ahorrar |
 
-El preset de 30 fps es el suelo seguro y no usa ningún upscaler. El de 60+ es el objetivo de
-rendimiento; si los 16 GB provocan tirones, se puede bajar a 1080p o volver al de 30.
+El preset de Series X a 30 es el que se ve 1:1 con consola y el recomendado para el objetivo.
+El de 60+ mantiene el mismo perfil y quita el límite; es el intento de rendimiento, no una
+garantía. El de Series S baja a 1080p y es el que tiene más margen con 16 GB.
+
+### Rendimiento medido por Foxhound
+
+Foxhound 0.8.3.5 documenta unos **26 ms por frame** de coste de su capa en gameplay, lo que
+deja un techo de unos 38 fps antes de contar la GPU. En su equipo de pruebas (RTX de 12 GB y
+32 GB de RAM), el perfil Series X a 1440p con DLSS Balanced dio unos **20 fps de mediana** y
+no mantuvo 30 en escenas exteriores cargadas. Con 16 GB de RAM avisa de paginación y tirones
+incluso en Series S.
+
+El 9800X3D y la RTX 5070 pueden mejorar esas cifras, pero el límite del runtime sigue ahí. Por
+eso el launcher incluye un **contador de FPS** en **Ajustes → Diagnóstico en pantalla**: activa
+el contador, juega una zona con tráfico y compara. Si el preset de 1440p baja de 30 de forma
+sostenida, usa el de 1080p.
 
 ## Lo que no incluye
 
 - El juego ni archivos del juego.
-- Una garantía de 60 fps en todas las escenas.
+- Una garantía de 30 fps estables en todas las escenas con 16 GB.
+- Una garantía de 60 fps con este runtime.
 - Soporte para GPU sin Shader Model 6.6.
 
 ## Comprobaciones que hace el launcher

@@ -23,9 +23,11 @@ runtime incluido, configura la memoria, prepara los shaders y lanza GTA VI.
 | Almacenamiento | SSD con el juego + 45 GB libres |
 | Page file | 40 GB en SSD (lo configura el launcher) |
 
-El launcher está pensado para **16 GB**, no para 32. La clave es el page file: el juego
-compromete unos 48 GB y Windows necesita poder darlos. Con 16 GB de RAM y 40 GB de page
-file hay 56 GB comprometibles, suficientes para el preset seguro.
+El launcher está pensado para **16 GB**, no para 32. La clave es el page file: el juego y
+Foxhound retienen entre 22 y 25 GB, y una partida compromete unos 48 GB. Con 16 GB de RAM y
+40 GB de page file hay 56 GB comprometibles, suficientes para que el juego no se cierre; no
+eliminan la paginación. Por eso el page file debe estar en un **SSD** y conviene cerrar el
+navegador y las apps de fondo antes de jugar.
 
 ## Descarga y uso
 
@@ -45,22 +47,50 @@ file hay 56 GB comprometibles, suficientes para el preset seguro.
 
 ## Presets nativos (sin DLSS ni frame generation)
 
-Los dos presets por defecto son **nativos**. No usan DLSS, FSR ni frame generation.
+Los tres presets por defecto son **nativos**. No usan DLSS, FSR ni frame generation.
 
 | Preset | Resolución | Upscaling | Límite | Memoria |
 |---|---|---|---|---|
-| **Series S · 30 nativo** | 1080p | Ninguno | 30 fps | Ahorrar memoria |
+| **Series X · 30 nativo** | 1440p | Ninguno | 30 fps | Ahorrar memoria |
 | **Series X · 60+ nativo** | 1440p | Ninguno | Sin límite | Ahorrar memoria |
+| **Series S · 30 seguro** | 1080p | Ninguno | 30 fps | Ahorrar memoria |
 
-- **Series S · 30 nativo** es el suelo seguro: 30 fps nativos a 1080p, sin trucos.
-- **Series X · 60+ nativo** es el objetivo de rendimiento: 1440p nativo y sin límite. Si la
-  ciudad provoca tirones por los 16 GB de RAM, baja a 1080p o vuelve al preset de 30.
-- En **Ajustes** puedes cambiar resolución, límite de FPS, texturas y memoria. Las opciones
-  de DLSS siguen disponibles, pero **no forman parte de los presets nativos**.
+- **Series X · 30 nativo** es el preset recomendado para tu objetivo: perfil Series X a 1440p
+  nativo, 30 fps y sin trucos. Es el que se ve 1:1 con consola; si los 16 GB provocan tirones,
+  baja al de Series S.
+- **Series X · 60+ nativo** mantiene el mismo perfil y quita el límite. Es el modo para buscar
+  el máximo rendimiento, no una garantía de 60.
+- **Series S · 30 seguro** baja a 1080p y es el que tiene más margen para la paginación con
+  16 GB. Menos detalle, misma base.
+- En **Ajustes** puedes cambiar resolución, límite de FPS, texturas, memoria y activar el
+  contador de FPS. Las opciones de DLSS siguen disponibles, pero **no forman parte de los
+  presets nativos**.
 
-El preset de 30 fps es el suelo seguro que busca el diseño. Superar los 60 fps depende del
-build, del driver y de la escena; el launcher deja el equipo en las mejores condiciones para
-intentarlo, pero no puede prometer una cifra que solo se mide jugando.
+### Qué esperar de verdad
+
+Foxhound 0.8.3.5 documenta que su capa de compatibilidad cuesta unos **26 ms por frame** en
+gameplay. Eso pone un techo de unos 38 fps antes de contar el trabajo de la GPU. En su equipo
+de pruebas (RTX de 12 GB y **32 GB de RAM**), el perfil Series X a 1440p con DLSS Balanced dio
+unos **20 fps de mediana** y no mantuvo 30 en escenas exteriores cargadas. Con 16 GB de RAM,
+Foxhound avisa de paginación y tirones incluso en Series S.
+
+Tu 9800X3D y tu RTX 5070 son más rápidos que ese equipo de pruebas, y por eso el launcher
+mantiene el preset de 60+ como objetivo. Pero **no se puede prometer 60 fps**: el límite es el
+runtime, no la tarjeta. El preset de 1440p a 30 es el que se ve 1:1 con consola; el de 1080p a
+30 es el que tiene más margen si los 16 GB aprietan; el de 1440p sin límite es el intento de
+60, a costa de bajar de 30 en escenas cargadas.
+
+### Cómo medir los FPS
+
+1. Abre **Ajustes → Diagnóstico en pantalla**.
+2. Activa **Contador de FPS** y, si quieres ver memoria y tiempo de frame, **Estadísticas**.
+3. Pulsa **Preparar y jugar**. Los ajustes se aplican en ese arranque.
+4. Camina por una zona con tráfico y vegetación y compara los tres presets: Series X · 30,
+   Series X · 60+ y Series S · 30.
+
+Si el contador baja de 30 de forma sostenida con Series X · 30, prueba Series S · 30 a 1080p.
+Si con Series X · 60+ se acerca a 40-50, ese es el techo real de tu equipo. Los números mandan
+sobre cualquier estimación.
 
 ## Qué instala y dónde
 
@@ -82,8 +112,10 @@ le das permiso, el page file de Windows.
 - **GPU:** NVIDIA RTX 20/30/40/50, Radeon RX 6000+ o Intel Arc con Shader Model 6.6 y mesh
   shaders. Una GPU integrada Intel UHD no sirve.
 - **Driver NVIDIA:** 570 o superior para RTX 50.
-- **Memoria:** 16 GB de RAM + page file fijo de 40 GB en SSD.
-- **Espacio:** el juego más unos 20 GB para caché y page file.
+- **Memoria:** 16 GB de RAM + page file fijo de 40 GB **en SSD**. Foxhound recomienda 32 GB;
+  con 16 GB el page file es obligatorio y aun así puede haber paginación. El launcher elige
+  el SSD con más espacio libre y avisa si el page file actual está en un HDD.
+- **Espacio:** el juego más unos 45 GB libres para el page file de 40 GB y la caché.
 - **Windows 10:** el launcher incluye `D3D12Core.dll`; en Windows 11 se usa el runtime del
   sistema.
 
@@ -105,6 +137,7 @@ cierre ni un congelamiento; el launcher muestra el progreso y el registro.
 |---|---|---|
 | “GPU no compatible” | GPU sin Shader Model 6.6 | Usa la RTX 5070; no arranques con la integrada. |
 | “Memoria justa” | Page file pequeño | Pulsa **Configurar 40 GB** y reinicia. |
+| Tirones al caminar o conducir | 16 GB paginando | Page file en SSD, cierra apps de fondo y prueba Series S 1080p. |
 | Se cierra al cargar la ciudad | RAM + page file insuficientes | Page file fijo de 40 GB en SSD. |
 | Primer arranque muy lento | Shaders sin traducir | Espera; solo pasa la primera vez. |
 | DLSS no aparece | Streamline no instalado | Reinstala componentes; el preset nativo no lo necesita. |

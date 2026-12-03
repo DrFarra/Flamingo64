@@ -103,13 +103,15 @@ namespace Flamingo64
     public class LauncherSettings
     {
         public string GameDir = "";
-        public string Preset = "s";
-        public string Resolution = "1080";
+        public string Preset = "c";
+        public string Resolution = "1440";
         public string Dlss = "off";
         public string Fps = "title";
         public string Textures = "auto";
         public string PcMemory = "save";
         public string CacheDir = "";
+        public bool FpsCounter = false;
+        public bool Stats = false;
         public bool AutoPrepare = true;
         public bool Prepared = false;
         public string PreparedStamp = "";
@@ -148,6 +150,8 @@ namespace Flamingo64
                         case "textures": s.Textures = val; break;
                         case "pc_memory": s.PcMemory = val; break;
                         case "cache_dir": s.CacheDir = val; break;
+                        case "fps_counter": s.FpsCounter = val == "1"; break;
+                        case "stats": s.Stats = val == "1"; break;
                         case "auto_prepare": s.AutoPrepare = val != "0"; break;
                         case "prepared": s.Prepared = val == "1"; break;
                         case "prepared_stamp": s.PreparedStamp = val; break;
@@ -178,6 +182,8 @@ namespace Flamingo64
                 map["textures"] = Textures;
                 map["pc_memory"] = PcMemory;
                 map["cache_dir"] = CacheDir;
+                map["fps_counter"] = FpsCounter ? "1" : "0";
+                map["stats"] = Stats ? "1" : "0";
                 map["auto_prepare"] = AutoPrepare ? "1" : "0";
                 map["prepared"] = Prepared ? "1" : "0";
                 map["prepared_stamp"] = PreparedStamp;
@@ -237,6 +243,7 @@ namespace Flamingo64
         public double PageFileGb;
         public string PageFileText = "Sin datos";
         public bool PageFileAutomatic;
+        public bool PageFileOnSsd;
         public string PageFileDrive = "C:";
         public bool PageFileOk { get { return CommitGb >= 52.0; } }
         public string GameDrive = "C:";
@@ -438,6 +445,8 @@ namespace Flamingo64
                 {
                     PageFileText = string.Format(CultureInfo.InvariantCulture, "{0:0.#} GB · {1}", allocated, where);
                     try { PageFileDrive = Path.GetPathRoot(where); } catch { }
+                    if (!string.IsNullOrEmpty(PageFileDrive))
+                        PageFileOnSsd = PageFile.MediaTypeOfDrive(PageFileDrive) == 4;
                 }
                 else PageFileText = "Sin page file";
 
@@ -1043,8 +1052,8 @@ namespace Flamingo64
             map["priority"] = "normal";
             map["profile"] = "1";
             map["pads"] = "direct";
-            map["fps_counter"] = "off";
-            map["stats"] = "off";
+            map["fps_counter"] = s.FpsCounter ? "on" : "off";
+            map["stats"] = s.Stats ? "on" : "off";
             map["build"] = "release";
             map["log"] = "full";
             map["ambient"] = "0.8";
@@ -1126,6 +1135,7 @@ namespace Flamingo64
     public static class PageFile
     {
         public const int SizeMb = 40960;
+        public const long MinFreeBytes = 45L * 1024 * 1024 * 1024;
 
         public static string ChooseDrive(SysInfo sys, GameInfo game)
         {
@@ -1139,18 +1149,68 @@ namespace Flamingo64
             }
             string best = null;
             double bestFree = 0;
+            int bestRank = -1;
             foreach (string c in candidates)
             {
                 try
                 {
                     DriveInfo d = new DriveInfo(c);
-                    if (d.AvailableFreeSpace < 50L * 1024 * 1024 * 1024) continue;
+                    if (d.AvailableFreeSpace < MinFreeBytes) continue;
+                    int media = MediaTypeOfDrive(c);
+                    int rank = media == 4 ? 2 : 1;
                     double free = d.AvailableFreeSpace;
-                    if (free > bestFree) { bestFree = free; best = c; }
+                    if (rank > bestRank || (rank == bestRank && free > bestFree))
+                    {
+                        bestRank = rank;
+                        bestFree = free;
+                        best = c;
+                    }
                 }
                 catch { }
             }
+            if (best != null)
+            {
+                string kind = bestRank == 2 ? "SSD" : "HDD o desconocido";
+                Log.Info("Page file: " + best + " · " + kind + " · " +
+                    (bestFree / 1073741824.0).ToString("0", CultureInfo.InvariantCulture) + " GB libres");
+            }
             return best;
+        }
+
+        // 4 = SSD, 3 = HDD, 0 = no se pudo determinar.
+        public static int MediaTypeOfDrive(string root)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(root)) return 0;
+                string letter = root.Substring(0, 1).ToUpperInvariant();
+                using (ManagementObjectSearcher q = new ManagementObjectSearcher(
+                    "root\\Microsoft\\Windows\\Storage",
+                    "SELECT DiskNumber FROM MSFT_Partition WHERE DriveLetter = '" + letter + "'"))
+                {
+                    foreach (ManagementObject p in q.Get())
+                    {
+                        uint disk = Convert.ToUInt32(p["DiskNumber"], CultureInfo.InvariantCulture);
+                        using (ManagementObjectSearcher q2 = new ManagementObjectSearcher(
+                            "root\\Microsoft\\Windows\\Storage",
+                            "SELECT MediaType, BusType FROM MSFT_PhysicalDisk WHERE DeviceId = '" +
+                            disk.ToString(CultureInfo.InvariantCulture) + "'"))
+                        {
+                            foreach (ManagementObject d in q2.Get())
+                            {
+                                int media = Convert.ToInt32(d["MediaType"], CultureInfo.InvariantCulture);
+                                int bus = Convert.ToInt32(d["BusType"], CultureInfo.InvariantCulture);
+                                if (media == 4) return 4;
+                                if (media == 3) return 3;
+                                if (bus == 17) return 4;
+                                return media;
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+            return 0;
         }
 
         public static bool Configure(string driveRoot, out string message)
@@ -1160,7 +1220,7 @@ namespace Flamingo64
             {
                 Paths.Ensure();
                 DriveInfo d = new DriveInfo(driveRoot);
-                if (d.AvailableFreeSpace < 45L * 1024 * 1024 * 1024)
+                if (d.AvailableFreeSpace < MinFreeBytes)
                 {
                     message = "No hay 45 GB libres en " + driveRoot + ".";
                     return false;
@@ -1202,7 +1262,11 @@ namespace Flamingo64
                     string text = File.ReadAllText(result).Trim();
                     if (text == "OK")
                     {
-                        message = "Page file de 40 GB configurado en " + driveRoot + ". Reinicia Windows para que se aplique.";
+                        int media = MediaTypeOfDrive(driveRoot);
+                        string kind = media == 4 ? "SSD" : (media == 3 ? "HDD" : "unidad");
+                        message = "Page file de 40 GB configurado en " + driveRoot + " (" + kind + "). Reinicia Windows para que se aplique.";
+                        if (media == 3)
+                            message += " Aviso: está en un HDD; con 16 GB conviene moverlo a un SSD para evitar tirones.";
                         Log.Info(message);
                         return true;
                     }
@@ -1310,7 +1374,7 @@ namespace Flamingo64
         public static string Build(SysInfo sys, GameInfo game, LauncherSettings s)
         {
             StringBuilder b = new StringBuilder();
-            b.AppendLine("Flamingo64 Launcher 1.0.0");
+            b.AppendLine("Flamingo64 Launcher 1.0.1");
             b.AppendLine("Generado: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             b.AppendLine();
             if (sys != null)

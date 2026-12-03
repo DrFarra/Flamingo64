@@ -72,7 +72,7 @@ namespace Flamingo64
             SourceInitialized += Window_SourceInitialized;
             Loaded += Window_Loaded;
             Closing += Window_Closing;
-            AppendLog("info", "Flamingo64 Launcher 1.0.0");
+            AppendLog("info", "Flamingo64 Launcher 1.0.1");
         }
 
         void LoadXaml()
@@ -180,9 +180,9 @@ namespace Flamingo64
             Btn("OverlayCancel").Click += delegate { CancelCurrent(); };
             Btn("OverlayClose").Click += delegate { HideOverlay(); };
 
+            Rad("PresetC").Checked += delegate { if (!_loadingUi) ApplyPreset("c"); };
             Rad("PresetS").Checked += delegate { if (!_loadingUi) ApplyPreset("s"); };
             Rad("PresetX").Checked += delegate { if (!_loadingUi) ApplyPreset("x"); };
-            Rad("PresetCustom").Checked += delegate { if (!_loadingUi) ApplyPreset("custom"); };
             Rad("Res1080").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Resolution = "1080"; }); };
             Rad("Res1440").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Resolution = "1440"; }); };
             Rad("DlssOff").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Dlss = "off"; }); };
@@ -202,6 +202,10 @@ namespace Flamingo64
             Rad("MemSave").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.PcMemory = "save"; }); };
             Rad("PrepYes").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.AutoPrepare = true; }); };
             Rad("PrepNo").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.AutoPrepare = false; }); };
+            Rad("FpsCounterOff").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.FpsCounter = false; }); };
+            Rad("FpsCounterOn").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.FpsCounter = true; }); };
+            Rad("StatsOff").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Stats = false; }); };
+            Rad("StatsOn").Checked += delegate { if (!_loadingUi) SettingChanged(delegate { _settings.Stats = true; }); };
         }
 
         void Window_SourceInitialized(object sender, EventArgs e)
@@ -353,7 +357,7 @@ namespace Flamingo64
                 profile ? "Ver" : "Añadir", profile ? "ok" : "warn");
 
             SetStep("Memory", memOk
-                ? _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles · OK"
+                ? _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles · " + (_sys.PageFileOnSsd ? "page file en SSD" : "revisa el page file")
                 : _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB · configura 40 GB de page file",
                 memOk ? "Revisar" : "Configurar", memOk ? "ok" : "warn");
 
@@ -362,7 +366,9 @@ namespace Flamingo64
             T("StatRam").Text = _sys.RamGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB";
             T("StatRamSub").Text = _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles";
             T("StatPage").Text = _sys.PageFileGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB";
-            T("StatPageSub").Text = memOk ? "Suficiente" : "Insuficiente";
+            T("StatPageSub").Text = memOk
+                ? (_sys.PageFileOnSsd ? "Suficiente · SSD" : "Suficiente · revisa SSD")
+                : "Insuficiente";
             T("StatDisk").Text = _sys.GameFreeGb.ToString("0", CultureInfo.InvariantCulture) + " GB";
             T("StatDiskSub").Text = _sys.GameDrive + " libre";
 
@@ -382,16 +388,27 @@ namespace Flamingo64
             T("SysRam").Text = _sys.RamGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB";
             T("SysRamSub").Text = _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles";
             T("SysPage").Text = _sys.PageFileGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB";
-            T("SysPageSub").Text = _sys.PageFileAutomatic ? "Gestionado por Windows" : (_sys.PageFileText.Length > 0 ? _sys.PageFileText : "Sin page file");
+            T("SysPageSub").Text = _sys.PageFileAutomatic
+                ? "Gestionado por Windows"
+                : (_sys.PageFileText.Length > 0
+                    ? _sys.PageFileText + (_sys.PageFileOnSsd ? " · SSD" : (string.IsNullOrEmpty(_sys.PageFileDrive) ? "" : " · HDD o desconocido"))
+                    : "Sin page file");
             T("SysRamIcon").Foreground = memOk ? _teal : _amber;
             Bdr("SysPageIconBg").Background = memOk ? _tealSoft : _amberSoft;
             T("SysPageIcon").Text = memOk ? "\uE73E" : "\uE7BA";
             T("SysPageIcon").Foreground = memOk ? _teal : _amber;
             T("SysDisk").Text = _sys.GameFreeGb.ToString("0", CultureInfo.InvariantCulture) + " GB libres";
             T("SysDiskSub").Text = _sys.GameDrive + " · juego";
-            T("SysPageWarning").Text = memOk
-                ? "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB (RAM + page file). Hay margen para los ~48 GB que compromete el juego."
-                : "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB. El juego compromete ~48 GB; configura 40 GB de page file en un SSD.";
+            if (memOk)
+            {
+                T("SysPageWarning").Text = _sys.PageFileOnSsd
+                    ? "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB (RAM + page file) y el page file está en SSD. Hay margen para los ~48 GB del juego; con 16 GB, Foxhound retiene 22-25 GB y puede paginar. Cierra navegador y apps de fondo antes de jugar."
+                    : "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB, pero el page file no está en un SSD. Con 16 GB y 22-25 GB de Foxhound, un HDD provoca tirones. Muévelo a un SSD.";
+            }
+            else
+            {
+                T("SysPageWarning").Text = "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB. El juego y Foxhound retienen 22-25 GB; configura 40 GB de page file en un SSD.";
+            }
             Btn("SysPageAction").Content = memOk ? "Revisar page file" : "Configurar 40 GB";
             if (!string.IsNullOrEmpty(_sys.GpuWarning))
             {
@@ -567,7 +584,14 @@ namespace Flamingo64
         {
             if (_loadingUi) return;
             _settings.Preset = preset;
-            if (preset == "s")
+            if (preset == "c")
+            {
+                _settings.Resolution = "1440";
+                _settings.Dlss = "off";
+                _settings.Fps = "title";
+                _settings.PcMemory = "save";
+            }
+            else if (preset == "s")
             {
                 _settings.Resolution = "1080";
                 _settings.Dlss = "off";
@@ -604,9 +628,9 @@ namespace Flamingo64
             _loadingUi = true;
             try
             {
+                Rad("PresetC").IsChecked = _settings.Preset == "c";
                 Rad("PresetS").IsChecked = _settings.Preset == "s";
                 Rad("PresetX").IsChecked = _settings.Preset == "x";
-                Rad("PresetCustom").IsChecked = _settings.Preset != "s" && _settings.Preset != "x";
                 Rad("Res1080").IsChecked = _settings.Resolution != "1440";
                 Rad("Res1440").IsChecked = _settings.Resolution == "1440";
                 Rad("DlssOff").IsChecked = _settings.Dlss == "off";
@@ -626,6 +650,10 @@ namespace Flamingo64
                 Rad("MemSave").IsChecked = _settings.PcMemory != "normal";
                 Rad("PrepYes").IsChecked = _settings.AutoPrepare;
                 Rad("PrepNo").IsChecked = !_settings.AutoPrepare;
+                Rad("FpsCounterOff").IsChecked = !_settings.FpsCounter;
+                Rad("FpsCounterOn").IsChecked = _settings.FpsCounter;
+                Rad("StatsOff").IsChecked = !_settings.Stats;
+                Rad("StatsOn").IsChecked = _settings.Stats;
                 T("CachePath").Text = _settings.EffectiveCacheDir;
             }
             finally { _loadingUi = false; }
@@ -665,7 +693,7 @@ namespace Flamingo64
                     string drive = PageFile.ChooseDrive(_sys, _game);
                     if (string.IsNullOrEmpty(drive))
                     {
-                        MessageBox.Show(this, "No hay una unidad con 50 GB libres para el page file. Libera espacio y vuelve a intentarlo.", "Memoria", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        MessageBox.Show(this, "No hay una unidad con 45 GB libres para el page file. Libera espacio y vuelve a intentarlo.", "Memoria", MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
                     MessageBoxResult r = MessageBox.Show(this,
@@ -1162,7 +1190,7 @@ namespace Flamingo64
             string drive = PageFile.ChooseDrive(_sys, _game);
             if (string.IsNullOrEmpty(drive))
             {
-                MessageBox.Show(this, "No hay una unidad con 50 GB libres. Libera espacio y vuelve a intentarlo.", "Page file", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, "No hay una unidad con 45 GB libres. Libera espacio y vuelve a intentarlo.", "Page file", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             MessageBoxResult r = MessageBox.Show(this,
@@ -1636,6 +1664,7 @@ namespace Flamingo64
             _sys.CommitGb = 56.0;
             _sys.PageFileGb = 40;
             _sys.PageFileText = "40 GB · C:\\pagefile.sys";
+            _sys.PageFileOnSsd = true;
             _sys.GameDrive = "D:";
             _sys.GameFreeGb = 312;
             _sys.HomeDrive = "C:";
@@ -1655,8 +1684,8 @@ namespace Flamingo64
             _game.DeviceFamily = "Scarlett";
             _settings = new LauncherSettings();
             _settings.GameDir = _game.Dir;
-            _settings.Preset = "s";
-            _settings.Resolution = "1080";
+            _settings.Preset = "c";
+            _settings.Resolution = "1440";
             _settings.Dlss = "off";
             _settings.Fps = "title";
             _settings.PcMemory = "save";

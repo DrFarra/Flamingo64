@@ -507,7 +507,7 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <TextBlock Text="v1.0.0  ·  por DrFarra" Style="{StaticResource Tiny}" Margin="2,10,0,0"/>
+        <TextBlock Text="v1.0.1  ·  por DrFarra" Style="{StaticResource Tiny}" Margin="2,10,0,0"/>
       </StackPanel>
     </Grid>
   </Border>
@@ -1130,14 +1130,14 @@
           <StackPanel>
             <TextBlock Text="Preset" Style="{StaticResource H3}" Margin="0,0,0,8"/>
             <UniformGrid Columns="3">
-              <RadioButton x:Name="PresetS" GroupName="Preset" Style="{StaticResource PresetRadio}" Margin="0,0,5,0">
+              <RadioButton x:Name="PresetC" GroupName="Preset" Style="{StaticResource PresetRadio}" Margin="0,0,5,0">
                 <StackPanel>
                   <Border Background="{StaticResource TealSoftBrush}" BorderBrush="#1D4A3E" BorderThickness="1" CornerRadius="20" Padding="7,3" HorizontalAlignment="Left">
-                    <TextBlock Text="RECOMENDADO · 16 GB" FontSize="8.5" FontWeight="SemiBold" Foreground="{StaticResource TealBrush}"/>
+                    <TextBlock Text="1:1 CONSOLA" FontSize="8.5" FontWeight="SemiBold" Foreground="{StaticResource TealBrush}"/>
                   </Border>
-                  <TextBlock Text="Series S · 30 nativo" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,9,0,0"/>
-                  <TextBlock Text="1080p · sin DLSS · 30 fps" Style="{StaticResource Tiny}" Margin="0,3,0,0"/>
-                  <TextBlock Text="30 fps nativos, sin upscaling ni frame generation. La opción más segura con 16 GB." Style="{StaticResource Small}" Margin="0,7,0,0"/>
+                  <TextBlock Text="Series X · 30 nativo" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,9,0,0"/>
+                  <TextBlock Text="1440p · sin DLSS · 30 fps" Style="{StaticResource Tiny}" Margin="0,3,0,0"/>
+                  <TextBlock Text="Gráficos 1:1 con consola. 30 fps objetivo; si los 16 GB aprietan, usa Series S." Style="{StaticResource Small}" Margin="0,7,0,0"/>
                 </StackPanel>
               </RadioButton>
               <RadioButton x:Name="PresetX" GroupName="Preset" Style="{StaticResource PresetRadio}" Margin="5,0,5,0">
@@ -1147,17 +1147,17 @@
                   </Border>
                   <TextBlock Text="Series X · 60+ nativo" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,9,0,0"/>
                   <TextBlock Text="1440p · sin DLSS · sin límite" Style="{StaticResource Tiny}" Margin="0,3,0,0"/>
-                  <TextBlock Text="60+ fps nativos; si la RAM aprieta, baja a 1080p." Style="{StaticResource Small}" Margin="0,7,0,0"/>
+                  <TextBlock Text="Mismo perfil sin límite. El layer cuesta ~26 ms/frame; mide el resultado real." Style="{StaticResource Small}" Margin="0,7,0,0"/>
                 </StackPanel>
               </RadioButton>
-              <RadioButton x:Name="PresetCustom" GroupName="Preset" Style="{StaticResource PresetRadio}" Margin="5,0,0,0">
+              <RadioButton x:Name="PresetS" GroupName="Preset" Style="{StaticResource PresetRadio}" Margin="5,0,0,0">
                 <StackPanel>
                   <Border Background="#1A2430" BorderBrush="#2A3B4D" BorderThickness="1" CornerRadius="20" Padding="7,3" HorizontalAlignment="Left">
-                    <TextBlock Text="MANUAL" FontSize="8.5" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"/>
+                    <TextBlock Text="16 GB · SEGURO" FontSize="8.5" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"/>
                   </Border>
-                  <TextBlock Text="Personalizado" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,9,0,0"/>
-                  <TextBlock Text="Elige cada ajuste abajo" Style="{StaticResource Tiny}" Margin="0,3,0,0"/>
-                  <TextBlock Text="Para probar DLSS, texturas o memoria." Style="{StaticResource Small}" Margin="0,7,0,0"/>
+                  <TextBlock Text="Series S · 30 seguro" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,9,0,0"/>
+                  <TextBlock Text="1080p · sin DLSS · 30 fps" Style="{StaticResource Tiny}" Margin="0,3,0,0"/>
+                  <TextBlock Text="El modo con más margen para 16 GB. Menos detalle, misma base." Style="{StaticResource Small}" Margin="0,7,0,0"/>
                 </StackPanel>
               </RadioButton>
             </UniformGrid>
@@ -1186,6 +1186,7 @@
                   <RadioButton x:Name="Fps60" GroupName="Fps" Style="{StaticResource PillRadio}" Content="60 fps"/>
                   <RadioButton x:Name="FpsNone" GroupName="Fps" Style="{StaticResource PillRadio}" Content="Sin límite"/>
                 </WrapPanel>
+                <TextBlock Text="Foxhound 0.8.3.5 cuesta ~26 ms por frame: 30 fps es el modo estable; 60 solo en escenas ligeras." Style="{StaticResource Tiny}" Margin="0,-2,0,6" TextWrapping="Wrap"/>
                 <TextBlock Text="TEXTURAS" Style="{StaticResource Label}" Margin="0,8,0,6"/>
                 <WrapPanel>
                   <RadioButton x:Name="TexAuto" GroupName="Tex" Style="{StaticResource PillRadio}" Content="Auto"/>
@@ -1202,6 +1203,16 @@
                   <RadioButton x:Name="PrepYes" GroupName="Prep" Style="{StaticResource PillRadio}" Content="Antes del primer arranque (recomendado)"/>
                   <RadioButton x:Name="PrepNo" GroupName="Prep" Style="{StaticResource PillRadio}" Content="Iniciar directamente"/>
                 </WrapPanel>
+                <TextBlock Text="DIAGNÓSTICO EN PANTALLA" Style="{StaticResource Label}" Margin="0,8,0,6"/>
+                <WrapPanel>
+                  <RadioButton x:Name="FpsCounterOff" GroupName="FpsCounter" Style="{StaticResource PillRadio}" Content="Contador de FPS: off"/>
+                  <RadioButton x:Name="FpsCounterOn" GroupName="FpsCounter" Style="{StaticResource PillRadio}" Content="Contador de FPS: on"/>
+                </WrapPanel>
+                <WrapPanel>
+                  <RadioButton x:Name="StatsOff" GroupName="Stats" Style="{StaticResource PillRadio}" Content="Estadísticas: off"/>
+                  <RadioButton x:Name="StatsOn" GroupName="Stats" Style="{StaticResource PillRadio}" Content="Estadísticas: on"/>
+                </WrapPanel>
+                <TextBlock Text="El contador muestra los fps reales en una esquina. Las estadísticas añaden tiempo de frame y memoria. Se aplican al siguiente arranque." Style="{StaticResource Tiny}" Margin="0,0,0,4" TextWrapping="Wrap"/>
               </StackPanel>
             </Border>
 
