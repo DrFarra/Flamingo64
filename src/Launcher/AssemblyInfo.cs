@@ -6,6 +6,6 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyProduct("Flamingo64")]
 [assembly: AssemblyCompany("Flamingo64")]
 [assembly: AssemblyCopyright("Copyright © 2026 Flamingo64")]
-[assembly: AssemblyVersion("1.0.4.0")]
-[assembly: AssemblyFileVersion("1.0.4.0")]
+[assembly: AssemblyVersion("1.0.5.0")]
+[assembly: AssemblyFileVersion("1.0.5.0")]
 [assembly: ComVisible(false)]

@@ -1,0 +1,62 @@
+name: Build victory.exe (Zen 5)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout launcher
+        uses: actions/checkout@v4
+
+      - name: Checkout Foxhound 0.8.3.5
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch v0.8.3.5 https://github.com/readmet3xt-lab/foxhound.git foxhound
+
+      - name: Apply I/O patch
+        shell: pwsh
+        run: |
+          git -C foxhound apply -p1 --verbose "$env:GITHUB_WORKSPACE\tools\patches\foxhound-io.patch"
+          git -C foxhound diff --stat
+
+      - name: Install Rust with the GNU target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: Install MinGW-w64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-gcc
+          path-type: inherit
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: foxhound
+
+      - name: Build with LTO for Zen 5
+        shell: pwsh
+        working-directory: foxhound
+        env:
+          RUSTFLAGS: "-C target-cpu=znver5 -C strip=symbols"
+        run: |
+          cargo build --profile dist --target x86_64-pc-windows-gnu -p victory --locked --config profile.dist.debug=0
+          $exe = "target\x86_64-pc-windows-gnu\dist\victory.exe"
+          Get-Item $exe | Select-Object Length
+          "sha256=$((Get-FileHash $exe -Algorithm SHA256).Hash)"
+
+      - name: Upload victory.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: victory-znver5
+          path: foxhound/target/x86_64-pc-windows-gnu/dist/victory.exe
+          if-no-files-found: error

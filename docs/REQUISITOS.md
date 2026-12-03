@@ -7,11 +7,11 @@ resume lo que necesita el equipo para que el launcher pueda dejar el juego listo
 
 | Componente | Valor | Nota |
 |---|---|---|
-| CPU | Ryzen 7 9800X3D (x64 con AVX2) | Sin AVX2, `victory.exe` no arranca. |
+| CPU | Ryzen 7 9800X3D (x64 con AVX-512) | El `victory.exe` de la v1.0.5 está compilado para Zen 5 y usa AVX-512. En otro CPU, usa la v1.0.4 (genérica). |
 | GPU | NVIDIA RTX 5070 12 GB | Necesita Shader Model 6.6 y mesh shaders. |
 | RAM | **16 GB** | Objetivo del proyecto. Foxhound recomienda 32 GB; el launcher compensa con page file. |
 | Page file | **40 GB en SSD** (seguro) o **4 GB** (experimental) | 40 GB: 56 GB comprometibles. 4 GB: 20 GB, con páginas físicas en archivo y tiles. |
-| Almacenamiento | Juego + 45 GB libres (seguro) u 8 GB (4 GB) | Caché de shaders, pipelines y page file. |
+| Almacenamiento | Juego + 45 GB libres (seguro) u 8 GB (4 GB) | Caché de shaders, pipelines y page file. En una **BX500 SATA sin DRAM**, usa 4 GB + archivo físico + tiles: el pagefile de 40 GB castiga el disco. |
 | Sistema | Windows 11 x64 | Windows 10 22H2 también, con el D3D12 incluido. |
 
 El diseño no exige ampliar a 32 GB, pero conviene saber lo que pasa: Foxhound retiene entre

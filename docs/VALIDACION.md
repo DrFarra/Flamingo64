@@ -2,6 +2,12 @@
 
 > Esta es la prueba que falta. En el PC de desarrollo no hay una GPU con Shader Model 6.6,
 > así que el juego no puede arrancar. Todo lo que sigue se ejecuta en el PC con la RTX 5070.
+>
+> **El SSD del PC objetivo es una Crucial BX500 (SATA, sin DRAM).** La Fase A (40 GB)
+> sirve para el primer arranque y para comprobar que el juego carga, pero no es el modo
+> de uso: paginar decenas de GB contra esa unidad produce tirones. Para jugar, usa la
+> Fase B (4 GB + archivo físico + tiles). La v1.0.5 preasigna el archivo, desactiva su
+> compresión y agrupa las lecturas; si el working set supera la RAM, seguirá habiendo E/S.
 
 ## Qué queremos demostrar
 
@@ -14,7 +20,7 @@
 
 ## Antes de empezar
 
-- Launcher **v1.0.4** o posterior.
+- Launcher **v1.0.5** o posterior (build Zen 5, preasignación y prefetch del archivo físico).
 - Driver NVIDIA **570 o superior**.
 - Juego build **1.0.2.1** completo, en SSD.
 - Perfil **0.8.3.5** si lo tienes: **Perfil → Añadir** y elige `profile.toml` junto a
@@ -22,6 +28,9 @@
 - Cierra navegador, Discord y overlays. El layer avisa de paginación con poca RAM libre.
 
 ## Fase A · modo seguro (40 GB)
+
+> En la BX500, esta fase es solo para el primer arranque: valida que el juego carga y
+> que el perfil coincide. No la uses para sesiones largas; para jugar, pasa a la Fase B.
 
 1. **Equipo → Configurar 40 GB**. Acepta el permiso de administrador y reinicia.
 2. **Juego → Preparar shaders**. Tarda 10–40 minutos; no cierres la ventana. Anota si termina
@@ -55,9 +64,10 @@
 
 | Resultado | Decisión |
 |---|---|
-| Fase A estable a 30 fps | Usa 40 GB como modo principal. |
+| Fase A estable a 30 fps | En un NVMe, usa 40 GB como modo principal. |
+| Fase A con tirones en la BX500 | Normal: el pagefile de 40 GB castiga el disco. Para jugar, pasa a Fase B. |
 | Fase B estable y pico < ~19 GB | Puedes quedarte en 16 + 4; guarda el informe. |
-| Fase B falla con `Failed to allocate` | Vuelve a 40 GB. El modo 4 GB necesita más ahorro o el perfil 0.8.3.5. |
+| Fase B falla con `Failed to allocate` | Vuelve a 40 GB (en la BX500, con tirones). El modo 4 GB necesita más ahorro o el perfil 0.8.3.5. |
 | Fase C supera 30 estables | Usa 60+ en escenas ligeras; no fuerces 60 en ciudad. |
 | HUD grande a 1440p | Falta el perfil 0.8.3.5; instálalo en Perfil. |
 

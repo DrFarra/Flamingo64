@@ -1,0 +1,114 @@
+diff --git a/crates/victory-hle/src/modules/xmem.rs b/crates/victory-hle/src/modules/xmem.rs
+index 8b40f78..42e53f1 100644
+--- a/crates/victory-hle/src/modules/xmem.rs
++++ b/crates/victory-hle/src/modules/xmem.rs
+@@ -765,6 +765,9 @@ impl Section {
+             if !commit(base + page * PAGE, run * PAGE, self.backing.is_some()) {
+                 return None;
+             }
++            if self.backing.is_some() {
++                prefetch(base + page * PAGE, run * PAGE);
++            }
+             for p in page..page + run {
+                 self.committed[p / 64].fetch_or(1 << (p % 64), Ordering::AcqRel);
+             }
+@@ -1233,6 +1236,46 @@ fn file_physical_dir() -> std::path::PathBuf {
+         .unwrap_or_default()
+ }
+ 
++/// Prepares a file for the title's physical pages: its whole length is
++/// allocated before the first write (one run when the volume has room, and
++/// no fragmentation as the pages go out), compression is turned off (a
++/// compressed file would spend the CPU and the random I/O this file exists
++/// to spare) and the indexer is told to leave it alone. Best effort: a
++/// volume that refuses any of it still gets the file as before.
++fn prepare_file(file: &std::fs::File, size: usize) {
++    use std::os::windows::io::AsRawHandle;
++    use windows_sys::Win32::Storage::FileSystem::{
++        FileAllocationInfo, SetFileInformationByHandle, FILE_ALLOCATION_INFO,
++    };
++    use windows_sys::Win32::System::IO::DeviceIoControl;
++    const FSCTL_SET_COMPRESSION: u32 = 639_040;
++    const COMPRESSION_FORMAT_NONE: u16 = 0;
++    let handle = file.as_raw_handle() as HANDLE;
++    let allocation = FILE_ALLOCATION_INFO {
++        AllocationSize: size as i64,
++    };
++    // SAFETY: our file, open for writing; the structures and sizes match.
++    unsafe {
++        SetFileInformationByHandle(
++            handle,
++            FileAllocationInfo,
++            &allocation as *const _ as *const core::ffi::c_void,
++            std::mem::size_of::<FILE_ALLOCATION_INFO>() as u32,
++        );
++        let mut returned = 0u32;
++        DeviceIoControl(
++            handle,
++            FSCTL_SET_COMPRESSION,
++            &COMPRESSION_FORMAT_NONE as *const _ as *const core::ffi::c_void,
++            std::mem::size_of::<u16>() as u32,
++            std::ptr::null_mut(),
++            0,
++            &mut returned,
++            std::ptr::null_mut(),
++        );
++    }
++}
++
+ /// A section of `size` bytes for physical pages, and the file behind it
+ /// ([`file_physical`]); a null handle if none could be made.
+ fn physical_section(size: usize) -> (HANDLE, Option<std::fs::File>) {
+@@ -1241,6 +1284,7 @@ fn physical_section(size: usize) -> (HANDLE, Option<std::fs::File>) {
+         use std::os::windows::io::AsRawHandle;
+         const FILE_FLAG_DELETE_ON_CLOSE: u32 = 0x0400_0000;
+         const FILE_ATTRIBUTE_TEMPORARY: u32 = 0x0000_0100;
++        const FILE_ATTRIBUTE_NOT_CONTENT_INDEXED: u32 = 0x0000_2000;
+         const FILE_SHARE_DELETE: u32 = 0x0000_0004;
+         static NEXT: AtomicUsize = AtomicUsize::new(0);
+         let dir = file_physical_dir();
+@@ -1251,11 +1295,14 @@ fn physical_section(size: usize) -> (HANDLE, Option<std::fs::File>) {
+                 .write(true)
+                 .create_new(true)
+                 .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
+-                .attributes(FILE_ATTRIBUTE_TEMPORARY)
++                .attributes(FILE_ATTRIBUTE_TEMPORARY | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED)
+                 .share_mode(FILE_SHARE_DELETE)
+                 .open(&path)
+         });
+-        match file.and_then(|file| file.set_len(size as u64).map(|()| file)) {
++        match file.and_then(|file| {
++            prepare_file(&file, size);
++            file.set_len(size as u64).map(|()| file)
++        }) {
+             Ok(file) => {
+                 // SAFETY: a file of ours, open while the section lives.
+                 let handle = unsafe {
+@@ -2752,6 +2799,27 @@ fn show_as(base: usize, len: usize, slice: &Slice, own: bool, quiet: bool) -> bo
+     true
+ }
+ 
++/// Asks the system to bring in a run of a section's pages in one go: the
++/// fault path reads a 4 KiB page at a time, and a SATA SSD without DRAM
++/// (a BX500 and the like) pays for each of them. Runs over a MiB are left
++/// to the title's own faults: a whole section prefetched at once would
++/// only fill the disk's queue. Best effort; the pages are read anyway.
++fn prefetch(base: usize, len: usize) {
++    use windows_sys::Win32::System::Memory::{PrefetchVirtualMemory, WIN32_MEMORY_RANGE_ENTRY};
++    use windows_sys::Win32::System::Threading::GetCurrentProcess;
++    if len > (1 << 20) {
++        return;
++    }
++    let entry = WIN32_MEMORY_RANGE_ENTRY {
++        VirtualAddress: base as *mut core::ffi::c_void,
++        NumberOfBytes: len,
++    };
++    // SAFETY: the range is a view of a section this process owns.
++    unsafe {
++        PrefetchVirtualMemory(GetCurrentProcess(), 1, &entry, 0);
++    }
++}
++
+ /// Commits the section pages a view shows (once per page, whichever view).
+ fn commit(base: usize, len: usize, file_backed: bool) -> bool {
+     if on_wine() || file_backed {

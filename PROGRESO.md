@@ -124,6 +124,12 @@ Start-Process .\dist\Flamingo64.exe
 - `launcher.ini` se escribe en `%LOCALAPPDATA%\foxhound\launcher.ini`; para pruebas existe
   `FLAMINGO64_FOXHOUND_INI`.
 - El payload se extrae en `%LOCALAPPDATA%\Flamingo64` (override: `FLAMINGO64_HOME`).
+- La v1.0.5 compila `victory.exe` con `--profile dist` (LTO fat y `codegen-units=1`) y
+  `target-cpu=znver5`. El perfil `release` normal no lleva LTO; usarlo dejaba rendimiento
+  sobre la mesa. El binario exige AVX-512 (el 9800X3D lo tiene).
+- Los tres cambios de E/S del archivo físico (preasignación, sin compresión, no indexado y
+  prefetch de hasta 1 MiB) están documentados en `docs/PARCHE-VICTORY.md`, porque el fuente
+  de Foxhound vive fuera del repo.
 
 ## Evidencia de verificación
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
@@ -150,6 +156,20 @@ Start-Process .\dist\Flamingo64.exe
   `1405B28FAF7025A12DA9B92550BFB26D311DEFFC7A64AF0D8E1898636A3E6BEE`.
   Incluye «Guardar informe» (ZIP con diagnóstico, ajustes, launcher.ini y últimos logs de
   Foxhound), versión dinámica en el diagnóstico y el modo 16+4 limitado a equipos de ≤20 GB.
+- **v1.0.5 compilada**: `victory.exe` reconstruido desde el fuente 0.8.3.5 con
+  `target-cpu=znver5` y `--profile dist` (LTO fat, `codegen-units=1`): 12.091.392 bytes,
+  SHA-256 `60DC3819CC508102C46570D575651ED4014CAAF4E90509FE15989120CB3D3EB0`. Incluye los
+  cambios de E/S para la BX500 de `docs/PARCHE-VICTORY.md`.
+- Launcher **v1.0.5**: 68.644.352 bytes, versión 1.0.5.0, SHA-256
+  `2AB9036EFF69AC3F05630217970883773A2A9F79E895855499C5329A94AAB6DE`. Extracción en
+  carpeta limpia: 30 archivos, 141.739.221 bytes, marcador `.payload` = 2 y `victory.exe`
+  con el hash LTO.
+- Verificación del port: la variante v3 (misma fuente, sin AVX-512) ejecuta `inspect` sobre
+  `game_scarlett_master.exe` con **96 líneas idénticas** al `victory.exe` oficial 0.8.3. El
+  binario Zen 5 termina en el i5 de desarrollo con `0xC000001D`, prueba de que usa AVX-512.
+- Workflow `.github/workflows/build-victory.yml` + `tools/patches/foxhound-io.patch`:
+  compila el Zen 5 con LTO en GitHub Actions desde el tag `v0.8.3.5` y el parche
+  reproducible (aplicado sobre un clon limpio: archivo idéntico, mismo SHA-256).
 - **v1.0.3** (histórica): 68.633.088 bytes, SHA-256
   `CA41D8550324A996244AFFC72E93626DE1FD8EE227715950467DD96F15056E62`.
 - Extracción de v1.0.3 en carpeta limpia: 31 archivos, 143.161.046 bytes (136,5 MiB);
@@ -189,4 +209,5 @@ Start-Process .\dist\Flamingo64.exe
 - `tools/build-payload.ps1` — empaquetado con carpeta `Foxhound\` en la raíz.
 - `tools/MemoryLab/MemoryLab.cs` — banco de pruebas de commit, archivo y tiles.
 - `docs/MEMORIA.md` — método y resultados del laboratorio de memoria.
+- `docs/PARCHE-VICTORY.md` — cambios de E/S del `victory.exe` y cómo recompilarlo.
 - `dist/Flamingo64.exe` — salida (no versionada).

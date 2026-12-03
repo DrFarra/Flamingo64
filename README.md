@@ -20,8 +20,8 @@ runtime incluido, configura la memoria, prepara los shaders y lanza GTA VI.
 | GPU | NVIDIA RTX 5070 12 GB |
 | RAM | **16 GB** |
 | Sistema | Windows 11 x64 |
-| Almacenamiento | SSD con el juego + 45 GB libres |
-| Page file | 40 GB seguro en SSD; 4 GB experimental |
+| Almacenamiento | SSD con el juego + 45 GB libres (Crucial BX500 SATA en el PC objetivo) |
+| Page file | 4 GB + archivo físico + tiles en la BX500; 40 GB solo para el primer arranque |
 
 El launcher está pensado para **16 GB**, no para 32. Foxhound retiene entre 22 y 27 GB y una
 partida puede llegar a ~48 GB sin los ahorros nuevos. El modo seguro usa 40 GB de page file
@@ -34,10 +34,18 @@ memoria privada de Foxhound sigue contando: prueba el modo 4 GB en la RTX 5070 y
 modo 40 GB si el juego se cierra con `Failed to allocate`. El page file debe estar en un
 **SSD** y conviene cerrar el navegador y las apps de fondo antes de jugar.
 
+En la **Crucial BX500** (SATA, sin DRAM) el pagefile de 40 GB es el peor caso: paginar
+decenas de GB contra esa unidad produce tirones y retrasos de texturas. Para jugar, usa el
+modo **4 GB + archivo físico + tiles**; el de 40 GB queda para el primer arranque y para
+comprobar que el juego carga. La v1.0.5 preasigna el archivo físico, desactiva su compresión
+NTFS, lo excluye del indexador y agrupa las lecturas en bloques de hasta 1 MiB
+(`docs/MEMORIA.md`).
+
 ## Descarga y uso
 
 1. Entra en [Releases](https://github.com/DrFarra/Flamingo64/releases/latest) y descarga
-   `Flamingo64.exe`.
+   `Flamingo64.exe` (**v1.0.5** o posterior). La v1.0.5 usa un `victory.exe` compilado para
+   Zen 5 (AVX-512); si cambias de CPU, usa la v1.0.4, que es genérica.
 2. Ejecútalo. Al no estar firmado, Windows puede mostrar SmartScreen:
    **Más información → Ejecutar de todas formas**.
 3. Pulsa **Examinar** y elige la carpeta que contiene `game_scarlett_master.exe` y los `.rpf`.
@@ -85,6 +93,10 @@ mantiene el preset de 60+ como objetivo. Pero **no se puede prometer 60 fps**: e
 runtime, no la tarjeta. El preset de 1440p a 30 es el que se ve 1:1 con consola en el mundo (el
 HUD necesita el perfil 0.8.3.5); el de 1080p a 30 es el que tiene más margen si los 16 GB aprietan;
 el de 1440p sin límite es el intento de 60, a costa de bajar de 30 en escenas cargadas.
+
+El build Zen 5 de la v1.0.5 y el prefetch del archivo físico reducen el coste del runtime y
+la E/S pequeña, pero **no cambian el techo de Foxhound**: la medición real en la RTX 5070 es
+la que decide. El procedimiento está en [`docs/VALIDACION.md`](docs/VALIDACION.md).
 
 ### HUD y perfil 0.8.3.5
 

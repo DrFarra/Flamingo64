@@ -782,7 +782,7 @@ namespace Flamingo64
     public static class Payload
     {
         public const string ResourceName = "payload.zip";
-        public const string Version = "1";
+        public const string Version = "2";
 
         public static bool Available
         {

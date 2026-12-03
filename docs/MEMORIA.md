@@ -98,3 +98,45 @@ Esa memoria sigue contando en el commit. Por eso el modo 16 GB + 4 GB es
 - El pagefile de 4 GB es una opción explícita de la página Equipo. Al aceptarla,
   el launcher activa las ventanas por tiles. El modo seguro de 40 GB sigue
   disponible y es el recomendado para el primer arranque.
+
+## SSD SATA sin DRAM: Crucial BX500
+
+El PC objetivo usa una **Crucial BX500**, SATA y sin DRAM. Su límite no es el ancho de
+banda secuencial (~540 MB/s) sino las operaciones pequeñas y dispersas: la unidad no
+tiene caché DRAM que absorba los 4 KiB que genera la paginación de Windows. Con 16 GB
+de RAM y un juego que compromete ~48 GB, un pagefile de 40 GB es el peor caso posible:
+Windows paginaría decenas de GB contra la BX500 durante el gameplay, con cuelgues y
+tirones.
+
+Por eso, en una BX500 el modo de uso recomendado es **16 GB + 4 GB + archivo físico +
+tiles**, no el pagefile de 40 GB:
+
+- `VICTORY_FILE_PHYSICAL=1` mueve las páginas del título a un archivo temporal que el
+  port controla, en vez de dejarlas al pagefile del sistema.
+- `VICTORY_WINDOWS_TILED=1` compromete solo las páginas usadas de las ventanas grandes.
+- El pagefile de 4 GB queda para la memoria privada del runtime (allocators, uploads),
+  que no pasa por el archivo ni por los tiles.
+
+El primer arranque puede hacerse con 40 GB para comprobar que el juego carga sin fallos
+de commit; para jugar, cambia a 4 GB + tiles y mide. Si aparece `Failed to allocate`,
+vuelve a 40 GB: el modo 4 GB sigue siendo experimental hasta medirlo en la máquina real.
+
+### Qué cambia la v1.0.5 en el archivo físico
+
+El binario `victory.exe` incluye cuatro cambios pensados para discos lentos:
+
+1. **Preasignación contigua** (`FileAllocationInfo`): el archivo se reserva entero antes
+   de la primera escritura, para que NTFS lo coloque en un solo run y no lo fragmente a
+   medida que el juego escribe páginas.
+2. **Compresión NTFS desactivada** (`FSCTL_SET_COMPRESSION`): comprimir decenas de GB
+   añadiría CPU y E/S aleatoria justo en el disco que se quiere aliviar.
+3. **No indexado** (`FILE_ATTRIBUTE_NOT_CONTENT_INDEXED`): Windows Search no lee el
+   archivo.
+4. **Prefetch agrupado** (`PrefetchVirtualMemory`): al mapear un run de páginas del
+   archivo se pide el rango de una vez (hasta 1 MiB), en lugar de dejar que el fault
+   path lea 4 KiB por página.
+
+Las cuatro son best-effort: si el volumen las rechaza, el archivo se usa como antes.
+No convierten una BX500 en un NVMe. Si el working set activo supera la RAM, las páginas
+tendrán que ir y volver del disco; lo que se reduce es el número de operaciones y se
+evitan las peores (4 KiB dispersos, compresión y fragmentación).

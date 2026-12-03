@@ -1,0 +1,2 @@
+# El parche se aplica con git apply: debe conservar LF en cualquier checkout.
+tools/patches/*.patch text eol=lf
