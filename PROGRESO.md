@@ -44,6 +44,12 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
 - Asset de la release descargado y verificado:
   SHA-256 `F95C948F45C00F97E76AC21F050B639CDB899C245C7BF29BFE12EF565948B20C`.
 - El `.exe` descargado de la release arranca y genera captura correctamente.
+- Release **v1.0.1** publicada con el preset Series X · 30 por defecto, contador de FPS y
+  page file en SSD. Asset de 68.623.872 bytes, SHA-256
+  `3811B83B23C58EA9749770BDEBA2A1D4D1817814366D09E9FD2C74EC7A657A31`, descargado de
+  GitHub y arrancado en modo demo correctamente.
+- Payload verificado desde el `.exe` final: 30 archivos reales + marcador `.payload`,
+  136,5 MiB, `Foxhound.exe` con el hash esperado.
 
 ### Siguiente
 1. En la máquina objetivo (RTX 5070), ejecutar el flujo real: page file, `--prepare`,
@@ -88,14 +94,16 @@ Start-Process .\dist\Flamingo64.exe
 
 ## Evidencia de verificación
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
-- Release: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
-- `dist/Flamingo64.exe`: 65,4 MB con payload embebido.
-- SHA-256 del `.exe` publicado: `F95C948F45C00F97E76AC21F050B639CDB899C245C7BF29BFE12EF565948B20C`.
+- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.1.
+- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
+- `dist/Flamingo64.exe`: 65,4 MB con payload embebido, versión 1.0.1.0.
+- SHA-256 del `.exe` v1.0.1: `3811B83B23C58EA9749770BDEBA2A1D4D1817814366D09E9FD2C74EC7A657A31`.
+- SHA-256 del `.exe` v1.0.0: `F95C948F45C00F97E76AC21F050B639CDB899C245C7BF29BFE12EF565948B20C`.
 - `Foxhound.exe` SHA-256: `67F7BD86701A588FD7DF55D333B9CB48776DAD85FB20CBC9618BA40C435E291A`.
 - `victory.exe` SHA-256: `3006CBDEB0541705CB13C814BCB8D2392E6A08E4EB273222EB3535DB2DD62968`.
 - Captura real: `artifacts/screenshots/live-ready.png` (juego detectado, componentes listos).
-- La extracción no creó nada en `%LOCALAPPDATA%\Flamingo64` ni tocó `launcher.ini`.
-- El `.exe` descargado de la release vuelve a generar `artifacts/screenshots/release-check.png`.
+- La extracción de prueba usó `FLAMINGO64_HOME` dentro de `artifacts/` y no tocó `%LOCALAPPDATA%\Flamingo64` ni el `launcher.ini` real.
+- El `.exe` v1.0.1 descargado de la release genera `artifacts/screenshots/release-1.0.1-downloaded.png`.
 
 ## Bloqueos / riesgos
 - Este PC de desarrollo tiene Intel UHD (SM 6.5): no puede ejecutar el juego ni completar
