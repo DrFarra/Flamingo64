@@ -73,7 +73,8 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
 ### Siguiente
 0. Si consigues el perfil 0.8.3.5, cárgalo en **Perfil → Elegir otros archivos** antes de
    medir: corrige el tamaño del HUD y añade la lista de pipelines. Sin él, el mundo es 1:1
-   pero el HUD se ve algo más grande.
+   pero el HUD se ve algo más grande. El procedimiento completo de las tres fases (40 GB,
+   4 GB y 60 fps) está en `docs/VALIDACION.md`.
 1. En la máquina objetivo (RTX 5070), ejecutar el flujo real: `--prepare`, primer arranque
    con el page file actual y medir con el contador de FPS. Después repetir con 4 GB +
    ventanas por tiles + `VICTORY_MEMORY_MAP=1`, anotar el pico de commit de las 7

@@ -163,6 +163,8 @@ cierre ni un congelamiento; el launcher muestra el progreso y el registro.
 
 Si algo falla, abre **Registro → Guardar informe**. Crea un ZIP en el escritorio con el
 diagnóstico del equipo, los ajustes y los últimos registros de Foxhound; adjúntalo al reporte.
+La prueba pendiente en la RTX 5070 (40 GB, 16 + 4 y 60 fps) está detallada en
+[`docs/VALIDACION.md`](docs/VALIDACION.md).
 | Primer arranque muy lento | Shaders sin traducir | Espera; solo pasa la primera vez. |
 | DLSS no aparece | Streamline no instalado | Reinstala componentes; el preset nativo no lo necesita. |
 | El juego no arranca | Falta la carpeta o la build no es 1.0.2.1 | Revisa **Juego** y **Registro**. |
