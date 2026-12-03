@@ -160,6 +160,9 @@ cierre ni un congelamiento; el launcher muestra el progreso y el registro.
 | Tirones al caminar o conducir | 16 GB paginando | Page file en SSD, cierra apps de fondo y prueba Series S 1080p. |
 | Se cierra al cargar la ciudad | RAM + page file insuficientes | Page file fijo de 40 GB en SSD; si probaste 4 GB, vuelve al modo seguro. |
 | `Failed to allocate` con 4 GB | La memoria privada del layer no cabe | Vuelve a 40 GB o desactiva las ventanas por tiles. |
+
+Si algo falla, abre **Registro → Guardar informe**. Crea un ZIP en el escritorio con el
+diagnóstico del equipo, los ajustes y los últimos registros de Foxhound; adjúntalo al reporte.
 | Primer arranque muy lento | Shaders sin traducir | Espera; solo pasa la primera vez. |
 | DLSS no aparece | Streamline no instalado | Reinstala componentes; el preset nativo no lo necesita. |
 | El juego no arranca | Falta la carpeta o la build no es 1.0.2.1 | Revisa **Juego** y **Registro**. |

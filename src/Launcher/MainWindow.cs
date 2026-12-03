@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -72,7 +73,7 @@ namespace Flamingo64
             SourceInitialized += Window_SourceInitialized;
             Loaded += Window_Loaded;
             Closing += Window_Closing;
-            AppendLog("info", "Flamingo64 Launcher 1.0.2");
+            AppendLog("info", "Flamingo64 Launcher " + typeof(MainWindow).Assembly.GetName().Version.ToString(3));
         }
 
         void LoadXaml()
@@ -175,6 +176,7 @@ namespace Flamingo64
             Btn("OpenData").Click += delegate { OpenFolder(Paths.Home); };
 
             Btn("LogCopy").Click += delegate { CopyDiagnostics(); };
+            Btn("LogReport").Click += delegate { ExportReport(); };
             Btn("LogOpenFolder").Click += delegate { OpenFolder(Paths.Logs); };
             Btn("LogClear").Click += delegate { ClearLogView(); };
 
@@ -1516,6 +1518,66 @@ namespace Flamingo64
             {
                 Log.Error("Copiar diagnóstico: " + ex);
                 Toast("No se pudo copiar el diagnóstico", false);
+            }
+        }
+
+        void ExportReport()
+        {
+            ExportReportTo(null);
+        }
+
+        void ExportReportTo(string folder)
+        {
+            string temp = null;
+            try
+            {
+                string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                string target = folder;
+                if (string.IsNullOrEmpty(target) || !Directory.Exists(target))
+                {
+                    target = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                    if (string.IsNullOrEmpty(target) || !Directory.Exists(target)) target = Paths.Home;
+                }
+                string zip = Path.Combine(target, "Flamingo64-informe-" + stamp + ".zip");
+                temp = Path.Combine(Path.GetTempPath(), "flamingo64-report-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(temp);
+
+                File.WriteAllText(Path.Combine(temp, "diagnostico.txt"),
+                    Diagnostics.Build(_sys, _game, _settings), new UTF8Encoding(false));
+                if (File.Exists(Paths.SettingsFile))
+                    File.Copy(Paths.SettingsFile, Path.Combine(temp, "settings.ini"), true);
+                if (File.Exists(Log.FilePath))
+                    File.Copy(Log.FilePath, Path.Combine(temp, "launcher.log"), true);
+
+                string fhDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "foxhound");
+                string ini = Path.Combine(fhDir, "launcher.ini");
+                if (File.Exists(ini)) File.Copy(ini, Path.Combine(temp, "launcher.ini"), true);
+                string fhLogs = Path.Combine(fhDir, "logs");
+                if (Directory.Exists(fhLogs))
+                {
+                    string dir = Path.Combine(temp, "foxhound");
+                    Directory.CreateDirectory(dir);
+                    foreach (string file in Directory.GetFiles(fhLogs, "*.log")
+                        .OrderByDescending(File.GetLastWriteTimeUtc).Take(3))
+                        File.Copy(file, Path.Combine(dir, Path.GetFileName(file)), true);
+                }
+
+                if (File.Exists(zip)) File.Delete(zip);
+                ZipFile.CreateFromDirectory(temp, zip, CompressionLevel.Optimal, false);
+                Directory.Delete(temp, true);
+                temp = null;
+                Log.Info("Informe guardado: " + zip);
+                Process.Start("explorer.exe", "/select,\"" + zip + "\"");
+                Toast("Informe guardado en el escritorio", true);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Guardar informe: " + ex);
+                Toast("No se pudo guardar el informe", false);
+            }
+            finally
+            {
+                try { if (temp != null && Directory.Exists(temp)) Directory.Delete(temp, true); } catch { }
             }
         }
 

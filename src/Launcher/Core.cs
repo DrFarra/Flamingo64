@@ -256,7 +256,7 @@ namespace Flamingo64
         public bool PageFileSafe { get { return CommitGb >= 52.0; } }
         // Modo 16 GB + 4 GB: el mínimo para intentar el juego con las páginas
         // físicas en archivo y las ventanas por tiles. Es experimental.
-        public bool PageFileSmall { get { return PageFileGb > 0 && PageFileGb <= 6.0; } }
+        public bool PageFileSmall { get { return RamGb > 0 && RamGb <= 20.0 && PageFileGb > 0 && PageFileGb <= 6.0; } }
         public bool PageFileSmallOk { get { return PageFileSmall && CommitGb >= 19.5; } }
         public bool PageFileOk { get { return CommitGb >= 19.5; } }
         public string GameDrive = "C:";
@@ -1424,7 +1424,7 @@ namespace Flamingo64
         public static string Build(SysInfo sys, GameInfo game, LauncherSettings s)
         {
             StringBuilder b = new StringBuilder();
-            b.AppendLine("Flamingo64 Launcher 1.0.2");
+            b.AppendLine("Flamingo64 Launcher " + typeof(Diagnostics).Assembly.GetName().Version.ToString(3));
             b.AppendLine("Generado: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             b.AppendLine();
             if (sys != null)
@@ -1434,7 +1434,7 @@ namespace Flamingo64
                 b.AppendLine("CPU: " + sys.CpuName + " · " + sys.Cores + " núcleos / " + sys.Threads + " hilos");
                 b.AppendLine("GPU: " + sys.GpuName + " · " + (sys.GpuVramGb > 0 ? sys.GpuVramGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB" : "VRAM ?") + " · driver " + sys.GpuDriver);
                 b.AppendLine("RAM: " + sys.RamGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB · comprometible " + sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB");
-                b.AppendLine("Page file: " + sys.PageFileText + (sys.PageFileOk ? " · OK" : " · INSUFICIENTE"));
+                b.AppendLine("Page file: " + sys.PageFileText + (sys.PageFileSafe ? " · seguro" : sys.PageFileSmallOk ? " · 16+4 experimental" : sys.PageFileOk ? " · justo" : " · INSUFICIENTE"));
                 b.AppendLine("Disco juego: " + sys.GameDrive + " · " + sys.GameFreeGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB libres");
                 b.AppendLine("Disco launcher: " + sys.HomeDrive + " · " + sys.HomeFreeGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB libres");
                 if (!string.IsNullOrEmpty(sys.GpuWarning)) b.AppendLine("Aviso GPU: " + sys.GpuWarning);
@@ -1455,6 +1455,11 @@ namespace Flamingo64
             b.AppendLine("Perfil: " + (Components.ProfileReady ? "OK" : "FALTA") + " · " + Paths.ProfileToml);
             b.AppendLine("D3D12: " + (Components.D3D12Ready ? "OK" : "FALTA") + " · " + Paths.D3D12);
             b.AppendLine("Caché: " + s.EffectiveCacheDir);
+            b.AppendLine();
+            b.AppendLine("== Ajustes ==");
+            b.AppendLine("Preset: " + s.Preset + " · " + s.Resolution + " · DLSS " + s.Dlss + " · FPS " + s.Fps);
+            b.AppendLine("Texturas: " + s.Textures + " · pc_memory=" + s.PcMemory);
+            b.AppendLine("Memoria: páginas físicas en archivo · tiles " + (s.MemoryTiled ? "on" : "off") + " · mapa " + (s.MemoryMap ? "on" : "off"));
             b.AppendLine();
             b.AppendLine("== Registro ==");
             foreach (string line in Log.Lines) b.AppendLine(line);

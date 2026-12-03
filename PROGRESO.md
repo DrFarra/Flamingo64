@@ -126,11 +126,12 @@ Start-Process .\dist\Flamingo64.exe
 
 ## Evidencia de verificación
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
-- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.3.
-- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.2.
+- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.4.
+- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.3.
+- Release v1.0.2: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.2.
 - Release v1.0.1: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.1.
 - Release v1.0.0: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
-- `dist/Flamingo64.exe`: 65,5 MB con payload embebido, versión 1.0.3.0.
+- `dist/Flamingo64.exe`: 65,5 MB con payload embebido, versión 1.0.4.0.
 - SHA-256 del `.exe` v1.0.2: `3B24F4DCDC6995C5D2F78C7367E6CF4327B27B47D3F4EB8DBB117F8297A4FCCB`.
 - SHA-256 del `.exe` v1.0.1: `3811B83B23C58EA9749770BDEBA2A1D4D1817814366D09E9FD2C74EC7A657A31`.
 - SHA-256 del `.exe` v1.0.0: `F95C948F45C00F97E76AC21F050B639CDB899C245C7BF29BFE12EF565948B20C`.
@@ -144,7 +145,11 @@ Start-Process .\dist\Flamingo64.exe
   Privada +4.084,6 MB de commit; pagefile +4.107,2 MB; archivo −8,6 MB (ruido); archivo
   sparse −1,6 MB; tiles +15,4 MB y 270,8 MB de working set. CSV:
   `artifacts/memorylab/results-20261203-173755.csv`. Detalle en `docs/MEMORIA.md`.
-- **v1.0.3 compilada con payload**: 68.633.088 bytes, versión 1.0.3.0, SHA-256
+- **v1.0.4 compilada con payload**: 68.635.648 bytes, versión 1.0.4.0, SHA-256
+  `1405B28FAF7025A12DA9B92550BFB26D311DEFFC7A64AF0D8E1898636A3E6BEE`.
+  Incluye «Guardar informe» (ZIP con diagnóstico, ajustes, launcher.ini y últimos logs de
+  Foxhound), versión dinámica en el diagnóstico y el modo 16+4 limitado a equipos de ≤20 GB.
+- **v1.0.3** (histórica): 68.633.088 bytes, SHA-256
   `CA41D8550324A996244AFFC72E93626DE1FD8EE227715950467DD96F15056E62`.
 - Extracción de v1.0.3 en carpeta limpia: 31 archivos, 143.161.046 bytes (136,5 MiB);
   `Foxhound.exe` `67F7BD86…E291A`; perfil `921A8B44…550BA`.
