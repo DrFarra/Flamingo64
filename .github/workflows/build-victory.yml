@@ -25,15 +25,12 @@ jobs:
           git -C foxhound apply -p1 --verbose "$env:GITHUB_WORKSPACE\tools\patches\foxhound-io.patch"
           git -C foxhound diff --stat
 
-      - name: Install Rust 1.97.1 with the GNU target
-        uses: dtolnay/rust-toolchain@1.97.1
-        with:
-          targets: x86_64-pc-windows-gnu
-
-      - name: Verify the GNU target
+      - name: Install Rust 1.98.1 with the GNU target
         shell: pwsh
         run: |
-          rustup target add x86_64-pc-windows-gnu
+          # rust-toolchain.toml pins 1.98.1 and only lists the MSVC target.
+          rustup toolchain install 1.98.1 --profile minimal --target x86_64-pc-windows-gnu
+          rustup default 1.98.1
           rustup target list --installed
           rustc --version
 
