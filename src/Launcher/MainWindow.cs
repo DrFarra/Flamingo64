@@ -148,7 +148,7 @@ namespace Flamingo64
             Btn("StepFoxAction").Click += async delegate { await InstallFoxhoundAsync(); };
             Btn("StepStreamAction").Click += async delegate { await InstallStreamlineAsync(); };
             Btn("StepProfileAction").Click += delegate { Navigate("profile"); };
-            Btn("StepMemoryAction").Click += async delegate { await ConfigurePageFileAsync(false); };
+            Btn("StepMemoryAction").Click += async delegate { await ConfigureManagedPageFileAsync(); };
 
             Btn("GameBrowse").Click += delegate { ChooseGame(); };
             Btn("GameAuto").Click += async delegate { await AutoFindGameAsync(false); };
@@ -167,8 +167,8 @@ namespace Flamingo64
             Bdr("ProfileDrop").DragLeave += delegate { Bdr("ProfileDrop").BorderBrush = _border; };
             Bdr("ProfileDrop").Drop += ProfileDrop_Drop;
 
-            Btn("SysPageAction").Click += async delegate { await ConfigurePageFileAsync(false); };
-            Btn("SysPageSmallAction").Click += async delegate { await ConfigurePageFileAsync(true); };
+            Btn("SysPageAction").Click += async delegate { await ConfigureManagedPageFileAsync(); };
+            Btn("SysPageSmallAction").Click += async delegate { await ConfigureSmallPageFileAsync(); };
             Btn("SysPageOpen").Click += delegate { OpenWindowsMemorySettings(); };
             Btn("SysTestButton").Click += async delegate { await TestGpuAsync(); };
 
@@ -296,6 +296,15 @@ namespace Flamingo64
                 _sys = sys;
                 _sys.SetGameDrive(_settings.GameDir);
                 _game = GameInfo.Inspect(_settings.GameDir);
+                // Con 16 GB de RAM las ventanas por tiles son el modo recomendado:
+                // usan memoria solo para las páginas usadas y evitan depender de un
+                // page file grande. Se activan solas en equipos de 20 GB o menos.
+                if (_sys.RamGb > 0 && _sys.RamGb <= 20.0 && !_settings.MemoryTiled)
+                {
+                    _settings.MemoryTiled = true;
+                    _settings.Save();
+                    Log.Info("Ventanas por tiles activadas para " + _sys.RamGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB de RAM");
+                }
                 LoadSettingsUi();
                 UpdateUi();
                 Log.Info("Equipo: " + _sys.WindowsName + " · " + _sys.GpuName + " · " + _sys.RamGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB RAM · " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles");
@@ -316,22 +325,21 @@ namespace Flamingo64
             bool fox = FoxReady;
             bool stream = StreamReady;
             bool profile = ProfileReady;
-            bool memSafe = _sys.PageFileSafe;
-            bool memOk = _sys.PageFileOk;
+            bool memReady = _sys.MemoryReady;
+            bool memManaged = _sys.PageFileAutomatic;
             bool gpuBlocked = _sys.GpuBlocked;
-            bool ready = gameOk && fox && stream && profile && memOk && !gpuBlocked;
+            bool ready = gameOk && fox && stream && profile && memReady && !gpuBlocked;
 
             if (_busy) SetHeader("Trabajando", "info");
             else if (gpuBlocked) SetHeader("GPU no compatible", "bad");
             else if (!gameOk) SetHeader("Falta el juego", "warn");
             else if (!fox || !stream || !profile) SetHeader("Faltan componentes", "warn");
-            else if (!memOk) SetHeader("Memoria justa", "warn");
-            else if (!memSafe) SetHeader(_sys.PageFileSmall ? "Modo 16+4" : "Memoria justa", "warn");
+            else if (!memReady) SetHeader("Memoria justa", "warn");
             else if (_playing) SetHeader("Jugando", "info");
             else if (ready) SetHeader("Listo para jugar", "ok");
             else SetHeader("Revisar equipo", "warn");
 
-            T("SideStatus").Text = _busy ? "Trabajando" : gpuBlocked ? "GPU no compatible" : !gameOk ? "Falta el juego" : !fox || !stream || !profile ? "Faltan componentes" : !memOk ? "Memoria justa" : _playing ? "Jugando" : "Listo";
+            T("SideStatus").Text = _busy ? "Trabajando" : gpuBlocked ? "GPU no compatible" : !gameOk ? "Falta el juego" : !fox || !stream || !profile ? "Faltan componentes" : !memReady ? "Memoria justa" : _playing ? "Jugando" : "Listo";
             EllipseDot("SideDot", _busy || _playing ? "info" : gpuBlocked ? "bad" : ready ? "ok" : "warn");
 
             if (gpuBlocked) T("HeroPlayText").Text = "VER EQUIPO";
@@ -365,23 +373,17 @@ namespace Flamingo64
                 : "Faltan profile.toml y bcpack-tables.bin",
                 profile ? "Ver" : "Añadir", profile ? "ok" : "warn");
 
-            SetStep("Memory", memSafe
-                ? _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles · " + (_sys.PageFileOnSsd ? "page file en SSD" : "revisa el page file")
-                : memOk
-                    ? _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + (_sys.PageFileSmall
-                        ? " GB · modo 16+4 (experimental)"
-                        : " GB · por debajo del modo seguro")
-                    : _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB · configura 40 GB o 4 GB de page file",
-                memSafe ? "Revisar" : "Configurar", memSafe ? "ok" : "warn");
+            SetStep("Memory", memReady
+                ? _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB posibles · " + (memManaged ? "Windows gestiona el page file" : "page file de " + _sys.PageFileGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB")
+                : _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB · deja que Windows gestione el page file",
+                memReady ? "Revisar" : "Configurar", memReady ? "ok" : "warn");
 
             T("StatGpu").Text = CleanGpu(_sys.GpuName);
             T("StatGpuSub").Text = (_sys.GpuVramGb > 0 ? _sys.GpuVramGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB" : "VRAM ?") + (string.IsNullOrEmpty(_sys.GpuDriver) ? "" : " · driver " + _sys.GpuDriver);
             T("StatRam").Text = _sys.RamGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB";
-            T("StatRamSub").Text = _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles";
+            T("StatRamSub").Text = _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB posibles";
             T("StatPage").Text = _sys.PageFileGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB";
-            T("StatPageSub").Text = memSafe
-                ? (_sys.PageFileOnSsd ? "Seguro · SSD" : "Seguro · revisa SSD")
-                : memOk ? (_sys.PageFileSmall ? "Modo 16+4 · experimental" : "Justa · modo seguro 40 GB") : "Insuficiente";
+            T("StatPageSub").Text = memManaged ? "Windows gestiona · hasta " + _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB" : _sys.PageFileSmallOk ? "4 GB · 16 GB" : memReady ? "Suficiente" : "Sin margen";
             T("StatDisk").Text = _sys.GameFreeGb.ToString("0", CultureInfo.InvariantCulture) + " GB";
             T("StatDiskSub").Text = _sys.GameDrive + " libre";
 
@@ -399,37 +401,38 @@ namespace Flamingo64
             T("SysGpu").Text = CleanGpu(_sys.GpuName);
             T("SysGpuSub").Text = (_sys.GpuVramGb > 0 ? _sys.GpuVramGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB" : "VRAM ?") + (string.IsNullOrEmpty(_sys.GpuDriver) ? "" : " · driver " + _sys.GpuDriver);
             T("SysRam").Text = _sys.RamGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB";
-            T("SysRamSub").Text = _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles";
+            T("SysRamSub").Text = _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB posibles";
             T("SysPage").Text = _sys.PageFileGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB";
             T("SysPageSub").Text = _sys.PageFileAutomatic
-                ? "Gestionado por Windows"
+                ? "Windows gestiona · hasta " + _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB"
                 : (_sys.PageFileText.Length > 0
                     ? _sys.PageFileText + (_sys.PageFileOnSsd ? " · SSD" : (string.IsNullOrEmpty(_sys.PageFileDrive) ? "" : " · HDD o desconocido"))
                     : "Sin page file");
-            T("SysRamIcon").Foreground = memSafe ? _teal : _amber;
-            Bdr("SysPageIconBg").Background = memSafe ? _tealSoft : _amberSoft;
-            T("SysPageIcon").Text = memSafe ? "\uE73E" : "\uE7BA";
-            T("SysPageIcon").Foreground = memSafe ? _teal : _amber;
+            T("SysRamIcon").Foreground = memReady ? _teal : _amber;
+            Bdr("SysPageIconBg").Background = memReady ? _tealSoft : _amberSoft;
+            T("SysPageIcon").Text = memReady ? "\uE73E" : "\uE7BA";
+            T("SysPageIcon").Foreground = memReady ? _teal : _amber;
             T("SysDisk").Text = _sys.GameFreeGb.ToString("0", CultureInfo.InvariantCulture) + " GB libres";
             T("SysDiskSub").Text = _sys.GameDrive + " · juego";
-            if (memSafe)
+            if (memManaged)
             {
-                T("SysPageWarning").Text = _sys.PageFileOnSsd
-                    ? "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB (RAM + page file) y el page file está en SSD. Es el modo seguro: margen para los 22-27 GB del layer y para el juego. Cierra navegador y apps de fondo antes de jugar."
-                    : "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB, pero el page file no está en un SSD. Con 16 GB y 22-27 GB de Foxhound, un HDD provoca tirones. Muévelo a un SSD.";
+                T("SysPageWarning").Text = "Windows gestiona el page file: sin tamaño fijo, puede crecer hasta unos " + _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB si el juego lo pide. Las páginas físicas del título van a un archivo del SSD y las ventanas por tiles mantienen el uso real bajo. Cierra el navegador y las apps de fondo antes de jugar." +
+                    (_sys.PageFileOnSsd ? "" : " Si el page file acaba en un HDD, muévelo a un SSD.");
             }
-            else if (memOk)
+            else if (memReady)
             {
-                T("SysPageWarning").Text = _sys.PageFileSmall
-                    ? "Modo 16 GB + 4 GB detectado (" + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles). Es experimental: activa 'Ventanas por tiles' en Ajustes y prueba una zona cargada. Las páginas físicas del título ya van a un archivo del SSD. Si el juego se cierra con 'Failed to allocate', configura 40 GB."
-                    : "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB: está por encima del mínimo experimental, pero por debajo del modo seguro (52 GB). Si el juego se cierra al cargar, configura 40 GB. El ahorro de páginas físicas en archivo ya está activo.";
+                T("SysPageWarning").Text = "Page file fijo de " + _sys.PageFileGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB" +
+                    (_sys.PageFileMaxGb > 0 ? " (máximo " + _sys.PageFileMaxGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB)" : "") +
+                    ". Puedes dejarlo en manos de Windows y crecerá solo cuando haga falta. Las páginas físicas en archivo y las ventanas por tiles reducen el uso." +
+                    (_sys.PageFileOnSsd ? "" : " Muévelo a un SSD para evitar tirones.");
             }
             else
             {
-                T("SysPageWarning").Text = "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB. El layer retiene 22-27 GB. Para 16 GB + 4 GB activa 'Ventanas por tiles' y configura 4 GB; si prefieres el modo seguro, configura 40 GB. El ahorro de páginas físicas en archivo ya está activo.";
+                T("SysPageWarning").Text = "Windows solo podría dar unos " + _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB y el juego puede necesitar más. Deja que Windows gestione el page file: sin tamaño fijo, crece solo cuando el juego lo pide." +
+                    (_sys.PageFileDriveGb > 0 && _sys.PageFileFreeGb < 32.0 ? " Libera espacio en " + _sys.PageFileDrive + " (quedan " + _sys.PageFileFreeGb.ToString("0", CultureInfo.InvariantCulture) + " GB)." : "");
             }
-            Btn("SysPageAction").Content = memSafe ? "Revisar page file" : "Configurar 40 GB";
-            Btn("SysPageSmallAction").Content = _sys.PageFileSmallOk ? "Page file 4 GB activo" : "Configurar 4 GB (experimental)";
+            Btn("SysPageAction").Content = memManaged ? "Abrir memoria de Windows" : "Usar page file de Windows";
+            Btn("SysPageSmallAction").Content = "Page file de 4 GB (experimental)";
             if (!string.IsNullOrEmpty(_sys.GpuWarning))
             {
                 T("SysTestResult").Text = _sys.GpuWarning;
@@ -754,11 +757,32 @@ namespace Flamingo64
         async Task<bool> EnsureMemoryAsync()
         {
             if (_sys == null) return true;
-            if (_sys.PageFileSafe) return true;
-            // 16 GB + 4 GB solo se acepta si el jugador lo eligió (tiles ya activados).
-            if (_sys.PageFileSmall && _settings.MemoryTiled) return true;
-            await ConfigurePageFileAsync(false);
-            return false;
+            if (_sys.MemoryReady) return true;
+            // Ya no se exige un page file de 40 GB. Si Windows no puede ampliar
+            // el actual, se ofrece dejarlo gestionado por Windows (sin tamaño fijo).
+            if (_sys.PageFileAutomatic)
+            {
+                // Ya está gestionado: reconfigurarlo no cambiaría nada y un
+                // reinicio extra no aporta. Se avisa y se deja continuar.
+                MessageBox.Show(this,
+                    "Windows ya gestiona el page file, pero con el espacio libre actual solo podría dar unos " +
+                    _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles.\n\n" +
+                    "Cierra el navegador y las apps de fondo, y libera espacio en " +
+                    (_sys.PageFileDrive.Length > 0 ? _sys.PageFileDrive : "el disco del sistema") +
+                    " si el juego se cierra con 'Failed to allocate'.\n\n" +
+                    "Windows amplía el archivo solo cuando lo necesita.",
+                    "Memoria", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return true;
+            }
+            MessageBoxResult r = MessageBox.Show(this,
+                "Windows puede dar hasta unos " + _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles.\n\n" +
+                "El juego usa memoria de forma intensiva. Sin un page file que pueda crecer, puede cerrarse con 'Failed to allocate'.\n\n" +
+                "¿Dejar que Windows gestione el page file? Sin tamaño fijo: el archivo crece solo si el juego lo necesita. " +
+                "Se pedirá permiso de administrador y hará falta reiniciar Windows.",
+                "Memoria", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (r != MessageBoxResult.Yes) return true;
+            bool configured = await ConfigureManagedPageFileAsync();
+            return !configured;
         }
 
         async Task<bool> EnsureComponentsAsync()
@@ -840,26 +864,6 @@ namespace Flamingo64
             }
         }
 
-        void ApplyMemoryEnv(Dictionary<string, string> env)
-        {
-            // Las páginas físicas del título van a un archivo temporal del SSD en vez
-            // del pagefile: en el banco de pruebas, 4 GiB respaldados por archivo
-            // añadieron ~15 MB de commit frente a ~4.107 MB del pagefile.
-            env["VICTORY_FILE_PHYSICAL"] = "1";
-            try
-            {
-                string physical = Path.Combine(_settings.EffectiveCacheDir, "physical");
-                Directory.CreateDirectory(physical);
-                env["VICTORY_FILE_PHYSICAL_DIR"] = physical;
-            }
-            catch (Exception e) { Log.Warn("No se pudo preparar la carpeta de páginas físicas: " + e.Message); }
-            // El motor ya lo activa con 32 GB o menos; explicitarlo evita depender de
-            // la detección y deja el presupuesto pequeño fijado.
-            if (_sys != null && _sys.RamGb > 0 && _sys.RamGb <= 32.0) env["VICTORY_RESIDENCY_LIMITED"] = "1";
-            if (_settings.MemoryTiled) env["VICTORY_WINDOWS_TILED"] = "1";
-            if (_settings.MemoryMap) env["VICTORY_MEMORY_MAP"] = "1";
-        }
-
         async Task<bool> RunPrepareAsync()
         {
             if (!FoxReady || _game == null || !_game.Valid || !ProfileReady)
@@ -891,10 +895,7 @@ namespace Flamingo64
                     }
                 }
             };
-            Dictionary<string, string> env = new Dictionary<string, string>();
-            if (File.Exists(Paths.Interposer)) env["VICTORY_STREAMLINE_DIR"] = Paths.StreamlineX64;
-            env["VICTORY_CACHE_DIR"] = _settings.EffectiveCacheDir;
-            ApplyMemoryEnv(env);
+            Dictionary<string, string> env = FoxhoundConfig.PrepareEnvironment(_settings, _game, _sys);
             try
             {
                 int code = await Task.Run(delegate
@@ -953,30 +954,76 @@ namespace Flamingo64
         void LaunchGame()
         {
             WriteConfigSafe();
-            Dictionary<string, string> env = new Dictionary<string, string>();
-            if (File.Exists(Paths.Interposer)) env["VICTORY_STREAMLINE_DIR"] = Paths.StreamlineX64;
-            env["VICTORY_CACHE_DIR"] = _settings.EffectiveCacheDir;
-            ApplyMemoryEnv(env);
-            ProcessStartInfo psi = new ProcessStartInfo(Paths.FoxhoundExe, "--play --game \"" + _game.Dir + "\"");
+            Dictionary<string, string> env = FoxhoundConfig.Environment(_settings, _game, _sys);
+            string console = _settings.Resolution == "1080" ? "series-s" : "series-x";
+            string args = "run \"" + _game.Exe + "\" --console " + console + " --execute";
+            ProcessStartInfo psi = new ProcessStartInfo(Paths.VictoryExe, args);
             psi.WorkingDirectory = Paths.Foxhound;
             psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+            // Un VICTORY_* que quede en la sesión no debe colarse en la partida.
+            List<string> inherited = new List<string>();
+            foreach (string key in psi.EnvironmentVariables.Keys)
+                if (key.StartsWith("VICTORY_", StringComparison.OrdinalIgnoreCase)) inherited.Add(key);
+            foreach (string key in inherited) psi.EnvironmentVariables.Remove(key);
             foreach (KeyValuePair<string, string> p in env) psi.EnvironmentVariables[p.Key] = p.Value;
-            _gameProcess = Process.Start(psi);
-            if (_gameProcess != null)
+            string logPath = Path.Combine(Paths.Logs, "victory-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".log");
+            StreamWriter log = null;
+            try
             {
-                _gameProcess.EnableRaisingEvents = true;
-                _gameProcess.Exited += delegate
+                Directory.CreateDirectory(Paths.Logs);
+                string[] old = Directory.GetFiles(Paths.Logs, "victory-*.log");
+                Array.Sort(old, StringComparer.Ordinal);
+                for (int n = 0; n < old.Length - 7; n++) { try { File.Delete(old[n]); } catch { } }
+                log = new StreamWriter(logPath, false, new UTF8Encoding(false));
+                log.AutoFlush = true;
+                log.WriteLine("# " + Paths.VictoryExe + " " + args);
+                foreach (KeyValuePair<string, string> p in env.OrderBy(x => x.Key, StringComparer.Ordinal))
+                    log.WriteLine("# " + p.Key + "=" + p.Value);
+            }
+            catch (Exception e) { Log.Warn("Log del juego: " + e.Message); }
+            try
+            {
+                Process p = new Process();
+                p.StartInfo = psi;
+                StreamWriter writer = log;
+                DataReceivedEventHandler onLine = delegate(object sender, DataReceivedEventArgs e)
                 {
+                    if (e.Data == null || writer == null) return;
+                    lock (writer) { try { writer.WriteLine(e.Data); } catch { } }
+                };
+                p.OutputDataReceived += onLine;
+                p.ErrorDataReceived += onLine;
+                p.EnableRaisingEvents = true;
+                p.Exited += delegate
+                {
+                    int code = 0;
+                    try { code = p.ExitCode; } catch { }
+                    if (writer != null) { lock (writer) { try { writer.Dispose(); } catch { } } }
+                    if (log != null) { try { log.Dispose(); } catch { } }
                     Ui(delegate
                     {
                         _playing = false;
                         UpdateUi();
-                        Toast("El juego se cerró", true);
+                        Toast(code == 0 ? "El juego se cerró" : "El juego se cerró (código " + code + "). Log: " + Path.GetFileName(logPath), code == 0);
                     });
                 };
+                _gameProcess = p;
+                p.Start();
+                p.BeginOutputReadLine();
+                p.BeginErrorReadLine();
+            }
+            catch (Exception ex)
+            {
+                if (log != null) { try { log.Dispose(); } catch { } }
+                Log.Error("Iniciar juego: " + ex);
+                Toast("No se pudo iniciar victory.exe: " + ex.Message, false);
+                return;
             }
             _playing = true;
-            Log.Info("Juego iniciado: " + Paths.FoxhoundExe + " --play --game \"" + _game.Dir + "\"");
+            Log.Info("Juego iniciado: " + Paths.VictoryExe + " " + args);
             UpdateUi();
             Toast("Juego iniciado. El primer arranque puede tardar varios minutos.", true);
         }
@@ -1213,81 +1260,91 @@ namespace Flamingo64
             }
         }
 
-        async Task ConfigurePageFileAsync(bool small)
+        async Task<bool> ConfigureManagedPageFileAsync()
         {
-            if (_demo) { Toast("Modo demostración", true); return; }
+            if (_demo) { Toast("Modo demostración", true); return false; }
             if (_sys == null) await RefreshAllAsync(false);
-            if (_sys == null) return;
-
-            int sizeMb = small ? PageFile.SmallSizeMb : PageFile.SizeMb;
-            bool already = small ? _sys.PageFileSmallOk : _sys.PageFileSafe;
-            if (already)
+            if (_sys == null) return false;
+            if (_sys.PageFileAutomatic)
             {
-                if (small && !_settings.MemoryTiled)
-                {
-                    _settings.MemoryTiled = true;
-                    _settings.Save();
-                    UpdateUi();
-                    Toast("Ventanas por tiles activadas para el modo 16 GB + 4 GB. Reinicia el juego.", true);
-                    return;
-                }
                 OpenWindowsMemorySettings();
-                Toast("Windows ya puede dar " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB.", true);
-                return;
+                Toast("Windows ya gestiona el page file.", true);
+                return false;
             }
-
-            long minFree = small ? PageFile.SmallMinFreeBytes : PageFile.MinFreeBytes;
-            string drive = PageFile.ChooseDrive(_sys, _game, minFree);
+            string drive = Path.GetPathRoot(Environment.SystemDirectory);
+            if (string.IsNullOrEmpty(drive)) drive = _sys.PageFileDrive;
             if (string.IsNullOrEmpty(drive))
             {
-                MessageBox.Show(this, "No hay una unidad con " + (minFree / 1073741824L) + " GB libres. Libera espacio y vuelve a intentarlo.", "Page file", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                MessageBox.Show(this, "No se encontró la unidad del sistema para el page file.", "Page file", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
             }
-
-            string question;
-            if (small)
-            {
-                question =
-                    "Modo 16 GB + 4 GB (experimental).\n\n" +
-                    "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB.\n" +
-                    "El layer retiene 22-27 GB; las páginas físicas en archivo y las ventanas por tiles pueden bajarlo a ~20 GB, pero no está garantizado.\n\n" +
-                    "Al aceptar, el launcher activará 'Ventanas por tiles' para el próximo arranque.\n" +
-                    "Si el juego se cierra con 'Failed to allocate', vuelve a 40 GB.\n\n" +
-                    "¿Configurar un page file fijo de 4 GB en " + drive + "?";
-            }
-            else
-            {
-                question =
-                    "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB.\n" +
-                    "El layer retiene 22-27 GB y el juego puede llegar a ~48 GB sin los ahorros nuevos.\n\n" +
-                    "¿Configurar un page file fijo de 40 GB en " + drive + "?\n" +
-                    "Se pedirá permiso de administrador y hará falta reiniciar Windows.";
-            }
-            MessageBoxResult r = MessageBox.Show(this, question, small ? "Page file 4 GB" : "Page file",
-                MessageBoxButton.YesNoCancel, small ? MessageBoxImage.Warning : MessageBoxImage.Question);
-            if (r != MessageBoxResult.Yes) return;
+            MessageBoxResult r = MessageBox.Show(this,
+                "Windows puede dar hasta unos " + _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles.\n\n" +
+                "El launcher puede dejar el page file en manos de Windows: sin tamaño fijo, Windows lo amplía solo cuando el juego lo necesita.\n\n" +
+                "¿Usar un page file gestionado por Windows en " + drive + "?\nSe pedirá permiso de administrador y hará falta reiniciar Windows.",
+                "Page file gestionado", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (r != MessageBoxResult.Yes) return false;
 
             string msg = "";
             bool ok = false;
-            ShowOverlay("Configurando page file", "Acepta la ventana de administrador para reservar " + (sizeMb / 1024) + " GB.", false);
-            await Task.Run(delegate { string local; ok = PageFile.Configure(drive, sizeMb, out local); msg = local; });
+            ShowOverlay("Configurando page file", "Acepta la ventana de administrador para dejar que Windows gestione el page file.", false);
+            await Task.Run(delegate { string local; ok = PageFile.ConfigureManaged(drive, out local); msg = local; });
             if (ok)
             {
-                if (small && !_settings.MemoryTiled)
-                {
-                    _settings.MemoryTiled = true;
-                    _settings.Save();
-                    UpdateUi();
-                }
                 FinishOverlay("Page file configurado", msg, true);
                 Log.Info(msg);
                 MessageBoxResult reboot = MessageBox.Show(this, msg + "\n\n¿Reiniciar Windows ahora?", "Reiniciar", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (reboot == MessageBoxResult.Yes) Process.Start("shutdown", "/r /t 15");
             }
-            else
+            else FinishOverlay("No se pudo configurar", msg, false);
+            return ok;
+        }
+
+        async Task<bool> ConfigureSmallPageFileAsync()
+        {
+            if (_demo) { Toast("Modo demostración", true); return false; }
+            if (_sys == null) await RefreshAllAsync(false);
+            if (_sys == null) return false;
+            if (!_settings.MemoryTiled)
             {
-                FinishOverlay("No se pudo configurar", msg, false);
+                _settings.MemoryTiled = true;
+                _settings.Save();
+                UpdateUi();
             }
+            if (_sys.PageFileSmallOk && _sys.PageFileSmall)
+            {
+                OpenWindowsMemorySettings();
+                Toast("El page file de 4 GB ya está activo.", true);
+                return false;
+            }
+            string drive = PageFile.ChooseDrive(_sys, _game, PageFile.SmallMinFreeBytes);
+            if (string.IsNullOrEmpty(drive))
+            {
+                MessageBox.Show(this, "No hay una unidad con " + (PageFile.SmallMinFreeBytes / 1073741824L) + " GB libres. Libera espacio y vuelve a intentarlo.", "Page file", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+            MessageBoxResult r = MessageBox.Show(this,
+                "Modo 16 GB + 4 GB (experimental).\n\n" +
+                "Windows puede dar hasta unos " + _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB ahora. " +
+                "Las páginas físicas en archivo y las ventanas por tiles reducen el commit; el page file fijo de 4 GB mantiene el resto pequeño.\n\n" +
+                "Si el juego se cierra con 'Failed to allocate', el launcher puede volver al page file gestionado por Windows (sin tamaño fijo).\n\n" +
+                "¿Configurar un page file fijo de 4 GB en " + drive + "?",
+                "Page file 4 GB", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+            if (r != MessageBoxResult.Yes) return false;
+
+            string msg = "";
+            bool ok = false;
+            ShowOverlay("Configurando page file", "Acepta la ventana de administrador para reservar 4 GB.", false);
+            await Task.Run(delegate { string local; ok = PageFile.Configure(drive, PageFile.SmallSizeMb, out local); msg = local; });
+            if (ok)
+            {
+                FinishOverlay("Page file configurado", msg, true);
+                Log.Info(msg);
+                MessageBoxResult reboot = MessageBox.Show(this, msg + "\n\n¿Reiniciar Windows ahora?", "Reiniciar", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (reboot == MessageBoxResult.Yes) Process.Start("shutdown", "/r /t 15");
+            }
+            else FinishOverlay("No se pudo configurar", msg, false);
+            return ok;
         }
 
         void OpenWindowsMemorySettings()
@@ -1802,9 +1859,13 @@ namespace Flamingo64
             _sys.Nvidia = true;
             _sys.Rtx50 = true;
             _sys.RamGb = 15.8;
-            _sys.CommitGb = 56.0;
-            _sys.PageFileGb = 40;
-            _sys.PageFileText = "40 GB · C:\\pagefile.sys";
+            _sys.CommitGb = 20.0;
+            _sys.CommitReachGb = 64.0;
+            _sys.PageFileGb = 4.0;
+            _sys.PageFileAutomatic = true;
+            _sys.PageFileText = "4 GB · gestionado por Windows";
+            _sys.PageFileFreeGb = 88;
+            _sys.PageFileDriveGb = 476;
             _sys.PageFileOnSsd = true;
             _sys.GameDrive = "D:";
             _sys.GameFreeGb = 312;
@@ -1830,6 +1891,7 @@ namespace Flamingo64
             _settings.Dlss = "off";
             _settings.Fps = "title";
             _settings.PcMemory = "save";
+            _settings.MemoryTiled = true;
             _settings.AutoPrepare = true;
             _demoFox = true;
             _demoStream = true;

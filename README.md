@@ -20,47 +20,50 @@ runtime incluido, configura la memoria, prepara los shaders y lanza GTA VI.
 | GPU | NVIDIA RTX 5070 12 GB |
 | RAM | **16 GB** |
 | Sistema | Windows 11 x64 |
-| Almacenamiento | SSD con el juego + 45 GB libres (Crucial BX500 SATA en el PC objetivo) |
-| Page file | 4 GB + archivo físico + tiles en la BX500; 40 GB solo para el primer arranque |
+| Almacenamiento | SSD con el juego + 8 GB libres (Crucial BX500 SATA en el PC objetivo) |
+| Page file | **Gestionado por Windows** (sin tamaño fijo, sin 40 GB); 4 GB + tiles solo como reserva |
 
 El launcher está pensado para **16 GB**, no para 32. Foxhound retiene entre 22 y 27 GB y una
-partida puede llegar a ~48 GB sin los ahorros nuevos. El modo seguro usa 40 GB de page file
-(56 GB comprometibles); el modo **16 GB + 4 GB** es experimental y se apoya en dos ahorros:
-las páginas físicas del título van a un archivo temporal del SSD (`VICTORY_FILE_PHYSICAL`) y
-las ventanas usan tiles solo para las páginas usadas (`VICTORY_WINDOWS_TILED`). El laboratorio
+partida puede llegar a ~48 GB sin los ahorros. La v1.0.7 **no exige un page file de 40 GB**:
+deja el page file en manos de Windows (sin tamaño fijo, crece solo si hace falta) y se apoya
+en dos ahorros: las páginas físicas del título van a un archivo temporal del SSD
+(`VICTORY_FILE_PHYSICAL`) y las ventanas usan tiles solo para las páginas usadas
+(`VICTORY_WINDOWS_TILED`, activadas solas con 20 GB de RAM o menos). El laboratorio
 `tools/MemoryLab` confirma que 4 GiB respaldados por archivo añaden ~0 de commit frente a
-~4,1 GB de una sección de pagefile; los detalles están en `docs/MEMORIA.md`. Aun así, la
-memoria privada de Foxhound sigue contando: prueba el modo 4 GB en la RTX 5070 y vuelve al
-modo 40 GB si el juego se cierra con `Failed to allocate`. El page file debe estar en un
-**SSD** y conviene cerrar el navegador y las apps de fondo antes de jugar.
+~4,1 GB de una sección de pagefile; los detalles están en `docs/MEMORIA.md`.
 
-En la **Crucial BX500** (SATA, sin DRAM) el pagefile de 40 GB es el peor caso: paginar
-decenas de GB contra esa unidad produce tirones y retrasos de texturas. Para jugar, usa el
-modo **4 GB + archivo físico + tiles**; el de 40 GB queda para el primer arranque y para
-comprobar que el juego carga. La v1.0.5 preasigna el archivo físico, desactiva su compresión
+La v1.0.7 lanza `victory.exe` directamente, así que la ventana de Foxhound que avisaba de
+52 GB comprometibles ya no aparece. La preparación de shaders sigue usando `Foxhound.exe
+--prepare`, que no muestra ese aviso. Si el juego se cerrara con `Failed to allocate` (no
+debería con el page file gestionado), **Equipo** ofrece un page file fijo de 4 GB como
+reserva; nunca pide 40 GB. El page file debe estar en un **SSD** y conviene cerrar el
+navegador y las apps de fondo antes de jugar.
+
+En la **Crucial BX500** (SATA, sin DRAM) un pagefile de decenas de GB es el peor caso:
+paginar contra esa unidad produce tirones. Por eso el modo por defecto ya no reserva 40 GB:
+Windows amplía el archivo solo si el juego lo pide, y los ahorros de archivo físico y tiles
+mantienen el uso real bajo. La v1.0.5 preasigna el archivo físico, desactiva su compresión
 NTFS, lo excluye del indexador y agrupa las lecturas en bloques de hasta 1 MiB
-(`docs/MEMORIA.md`). La v1.0.6 corrige dos fallos de primer arranque: los switches de memoria
-no llegaban a `victory.exe` porque Foxhound reconstruye su entorno, y el modo 4 GB podía
-arrancar sin tiles; ahora el modo seguro de 40 GB se exige antes de preparar salvo que el
-modo 16+4 se haya elegido explícitamente.
+(`docs/MEMORIA.md`). La v1.0.6 corrigió que los switches de memoria no llegaban a
+`victory.exe` y que el modo 4 GB podía arrancar sin tiles. La v1.0.7 quita la Fase A de
+40 GB y el aviso de 52 GB.
 
 ## Descarga y uso
 
 1. Entra en [Releases](https://github.com/DrFarra/Flamingo64/releases/latest) y descarga
-   `Flamingo64.exe` (**v1.0.6** o posterior). La v1.0.6 usa un `victory.exe` compilado para
+   `Flamingo64.exe` (**v1.0.7** o posterior). La v1.0.7 usa un `victory.exe` compilado para
    Zen 5 (AVX-512); si cambias de CPU, usa la v1.0.4, que es genérica.
 2. Ejecútalo. Al no estar firmado, Windows puede mostrar SmartScreen:
    **Más información → Ejecutar de todas formas**.
 3. Pulsa **Examinar** y elige la carpeta que contiene `game_scarlett_master.exe` y los `.rpf`.
 4. Pulsa **Preparar y jugar**.
    - La primera vez extrae los componentes en `%LOCALAPPDATA%\Flamingo64`.
-   - Si el page file no llega a 52 GB comprometibles, pide permisos de administrador,
-     configura 40 GB y ofrece reiniciar. Acepta el reinicio. El modo **4 GB + tiles** solo
-     se usa si lo eliges en **Equipo → Configurar 4 GB (experimental)**; el launcher activa
-     las tiles y no vuelve a pedir los 40 GB mientras ese modo esté activo.
-   - Tras reiniciar, vuelve a abrir el launcher y pulsa **Preparar y jugar**. La primera
-     preparación de shaders puede tardar entre 10 y 40 minutos.
-   - Cuando termina, el juego arranca con el preset elegido.
+   - Si Windows tiene el page file desactivado o demasiado pequeño, el launcher ofrece
+     dejarlo **gestionado por Windows** (sin tamaño fijo y sin 40 GB). Solo entonces pide
+     permisos de administrador y un reinicio. En el caso normal no hay que tocar nada.
+   - La primera preparación de shaders puede tardar entre 10 y 40 minutos.
+   - Cuando termina, el juego arranca con el preset elegido. El launcher ejecuta
+     `victory.exe` directamente, sin la ventana de 52 GB de Foxhound.
 5. Los siguientes arranques son rápidos: abre el launcher y pulsa **Preparar y jugar**.
 
 ## Presets nativos (sin DLSS ni frame generation)
@@ -147,12 +150,12 @@ le das permiso, el page file de Windows.
 - **GPU:** NVIDIA RTX 20/30/40/50, Radeon RX 6000+ o Intel Arc con Shader Model 6.6 y mesh
   shaders. Una GPU integrada Intel UHD no sirve.
 - **Driver NVIDIA:** 570 o superior para RTX 50.
-- **Memoria:** 16 GB de RAM + page file fijo de 40 GB **en SSD** (modo seguro) o 4 GB
-  (experimental, con ventanas por tiles). Foxhound recomienda 32 GB; con 16 GB el page file
-  es obligatorio y aun así puede haber paginación. El launcher elige el SSD con más espacio
-  libre y avisa si el page file actual está en un HDD.
-- **Espacio:** el juego más unos 45 GB libres para el modo seguro; el modo 4 GB necesita
-  unos 8 GB libres para el page file y la caché.
+- **Memoria:** 16 GB de RAM. El page file queda **gestionado por Windows** (sin 40 GB fijos);
+  si Windows lo tiene desactivado, el launcher ofrece activarlo. Foxhound recomienda 32 GB;
+  con 16 GB puede haber paginación, pero ya no hace falta reservar 40 GB. El launcher avisa
+  si el page file está en un HDD.
+- **Espacio:** el juego más unos 8 GB libres para la caché y el archivo de páginas físicas.
+  No se reservan 40 GB de page file.
 - **Windows 10:** el launcher incluye `D3D12Core.dll`; en Windows 11 se usa el runtime del
   sistema.
 
@@ -161,9 +164,11 @@ le das permiso, el page file de Windows.
 1. El launcher comprueba Windows, CPU, GPU, RAM, page file y espacio.
 2. Extrae Foxhound, Streamline, el perfil y las tablas.
 3. Escribe `launcher.ini` con el preset nativo.
-4. Si hace falta, configura el page file y pide reiniciar.
-5. Ejecuta `--prepare` para traducir shaders y compilar pipelines.
-6. Lanza el juego con `--play`.
+4. Solo si el page file está desactivado o es demasiado pequeño, ofrece dejarlo gestionado
+   por Windows y pide reiniciar.
+5. Ejecuta `Foxhound.exe --prepare` para traducir shaders y compilar pipelines.
+6. Lanza `victory.exe run "<juego>" --console series-x --execute` directamente, sin la
+   ventana de 52 GB de Foxhound.
 
 La traducción de shaders es la parte lenta: unos **26.700 shaders** la primera vez. No es un
 cierre ni un congelamiento; el launcher muestra el progreso y el registro.
@@ -173,18 +178,18 @@ cierre ni un congelamiento; el launcher muestra el progreso y el registro.
 | Síntoma | Causa probable | Solución |
 |---|---|---|
 | “GPU no compatible” | GPU sin Shader Model 6.6 | Usa la RTX 5070; no arranques con la integrada. |
-| “Memoria justa” | Page file pequeño | Pulsa **Configurar 40 GB** (seguro) o **Configurar 4 GB** (experimental) y reinicia. |
+| “Memoria justa” | Page file desactivado o muy pequeño | Pulsa **Usar page file de Windows** y reinicia. No hacen falta 40 GB. |
 | Tirones al caminar o conducir | 16 GB paginando | Page file en SSD, cierra apps de fondo y prueba Series S 1080p. |
-| Se cierra al cargar la ciudad | RAM + page file insuficientes | Page file fijo de 40 GB en SSD; si probaste 4 GB, vuelve al modo seguro. |
-| `Failed to allocate` con 4 GB | La memoria privada del layer no cabe | Vuelve a 40 GB o desactiva las ventanas por tiles. |
-
-Si algo falla, abre **Registro → Guardar informe**. Crea un ZIP en el escritorio con el
-diagnóstico del equipo, los ajustes y los últimos registros de Foxhound; adjúntalo al reporte.
-La prueba pendiente en la RTX 5070 (40 GB, 16 + 4 y 60 fps) está detallada en
-[`docs/VALIDACION.md`](docs/VALIDACION.md).
+| Se cierra al cargar la ciudad | Page file desactivado | Deja que Windows gestione el page file y reinicia. |
+| `Failed to allocate` | La memoria privada del layer no cabe | Prueba **Page file de 4 GB (experimental)** con ventanas por tiles; si sigue, vuelve a **Usar page file de Windows**. |
 | Primer arranque muy lento | Shaders sin traducir | Espera; solo pasa la primera vez. |
 | DLSS no aparece | Streamline no instalado | Reinstala componentes; el preset nativo no lo necesita. |
 | El juego no arranca | Falta la carpeta o la build no es 1.0.2.1 | Revisa **Juego** y **Registro**. |
+
+Si algo falla, abre **Registro → Guardar informe**. Crea un ZIP en el escritorio con el
+diagnóstico del equipo, los ajustes y los últimos registros de Foxhound; adjúntalo al reporte.
+La prueba pendiente en la RTX 5070 (page file gestionado, 4 GB + tiles y 60 fps) está
+detallada en [`docs/VALIDACION.md`](docs/VALIDACION.md).
 
 El registro completo está en `%LOCALAPPDATA%\Flamingo64\logs\`.
 

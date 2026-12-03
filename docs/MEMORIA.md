@@ -92,34 +92,35 @@ Esa memoria sigue contando en el commit. Por eso el modo 16 GB + 4 GB es
 - `VICTORY_FILE_PHYSICAL=1` y `VICTORY_FILE_PHYSICAL_DIR=<cache>\physical` se
   activan siempre al preparar y al jugar.
 - `VICTORY_RESIDENCY_LIMITED=1` se activa con 32 GB de RAM o menos.
-- `VICTORY_WINDOWS_TILED=1` es un interruptor de Ajustes, apagado por defecto.
+- `VICTORY_WINDOWS_TILED=1` se activa solo con 20 GB de RAM o menos (y con el modo
+  4 GB); se puede cambiar a mano en Ajustes.
 - `VICTORY_MEMORY_MAP=1` es un interruptor de diagnóstico; escribe el desglose
   de las 7 categorías en el log una vez por minuto.
-- El pagefile de 4 GB es una opción explícita de la página Equipo. Al aceptarla,
-  el launcher activa las ventanas por tiles. El modo seguro de 40 GB sigue
-  disponible y es el recomendado para el primer arranque.
+- El page file por defecto es el **gestionado por Windows**: sin tamaño fijo y sin
+  reservar 40 GB; Windows lo amplía solo si el juego lo pide. El page file de 4 GB
+  es una reserva explícita de la página Equipo; al aceptarla, el launcher activa
+  las ventanas por tiles.
 
 ## SSD SATA sin DRAM: Crucial BX500
 
 El PC objetivo usa una **Crucial BX500**, SATA y sin DRAM. Su límite no es el ancho de
 banda secuencial (~540 MB/s) sino las operaciones pequeñas y dispersas: la unidad no
 tiene caché DRAM que absorba los 4 KiB que genera la paginación de Windows. Con 16 GB
-de RAM y un juego que compromete ~48 GB, un pagefile de 40 GB es el peor caso posible:
-Windows paginaría decenas de GB contra la BX500 durante el gameplay, con cuelgues y
-tirones.
+de RAM y un juego que compromete ~48 GB sin ahorros, reservar 40 GB de pagefile y
+paginar decenas de GB contra la BX500 durante el gameplay produciría cuelgues y tirones.
 
-Por eso, en una BX500 el modo de uso recomendado es **16 GB + 4 GB + archivo físico +
-tiles**, no el pagefile de 40 GB:
+Por eso la v1.0.7 **no reserva 40 GB**: deja el page file gestionado por Windows (que
+crece solo si hace falta) y se apoya en el archivo físico y los tiles:
 
 - `VICTORY_FILE_PHYSICAL=1` mueve las páginas del título a un archivo temporal que el
   port controla, en vez de dejarlas al pagefile del sistema.
 - `VICTORY_WINDOWS_TILED=1` compromete solo las páginas usadas de las ventanas grandes.
-- El pagefile de 4 GB queda para la memoria privada del runtime (allocators, uploads),
-  que no pasa por el archivo ni por los tiles.
+- El page file gestionado cubre la memoria privada del runtime (allocators, uploads),
+  que no pasa por el archivo ni por los tiles; Windows lo amplía solo si se necesita.
 
-El primer arranque puede hacerse con 40 GB para comprobar que el juego carga sin fallos
-de commit; para jugar, cambia a 4 GB + tiles y mide. Si aparece `Failed to allocate`,
-vuelve a 40 GB: el modo 4 GB sigue siendo experimental hasta medirlo en la máquina real.
+El modo de 4 GB + tiles queda como reserva si el juego se cerrara con
+`Failed to allocate`; si eso pasa, el launcher puede volver al page file gestionado.
+No hay que volver a 40 GB.
 
 ### Qué cambia la v1.0.5 en el archivo físico
 

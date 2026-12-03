@@ -248,17 +248,21 @@ namespace Flamingo64
         public double RamGb;
         public double CommitGb;
         public double PageFileGb;
+        public double PageFileMaxGb;
+        public double PageFileFreeGb;
+        public double PageFileDriveGb;
         public string PageFileText = "Sin datos";
         public bool PageFileAutomatic;
         public bool PageFileOnSsd;
         public string PageFileDrive = "C:";
-        // Modo seguro oficial: 16 GB de RAM + 40 GB de page file.
-        public bool PageFileSafe { get { return CommitGb >= 52.0; } }
-        // Modo 16 GB + 4 GB: el mínimo para intentar el juego con las páginas
-        // físicas en archivo y las ventanas por tiles. Es experimental.
-        public bool PageFileSmall { get { return RamGb > 0 && RamGb <= 20.0 && PageFileGb > 0 && PageFileGb <= 6.0; } }
+        // Lo que Windows podría dar como máximo sin tocar nada: con un page file
+        // gestionado crece hasta 3x la RAM (o un octavo del disco) mientras haya
+        // espacio libre. No hace falta fijar 40 GB: el archivo crece solo si el
+        // juego lo pide, y las páginas físicas en archivo reducen ese uso.
+        public double CommitReachGb;
+        public bool MemoryReady { get { return CommitReachGb >= 24.0 || (PageFileSmall && CommitGb >= 19.5); } }
+        public bool PageFileSmall { get { return PageFileGb > 0 && PageFileGb <= 6.0; } }
         public bool PageFileSmallOk { get { return PageFileSmall && CommitGb >= 19.5; } }
-        public bool PageFileOk { get { return CommitGb >= 19.5; } }
         public string GameDrive = "C:";
         public double GameFreeGb;
         public string HomeDrive = "C:";
@@ -440,7 +444,9 @@ namespace Flamingo64
             try
             {
                 double allocated = 0;
+                double max = 0;
                 int count = 0;
+                bool managedSetting = false;
                 string where = "";
                 using (ManagementObjectSearcher q = new ManagementObjectSearcher("SELECT Name, AllocatedBaseSize FROM Win32_PageFileUsage"))
                 {
@@ -453,15 +459,29 @@ namespace Flamingo64
                         count++;
                     }
                 }
-                PageFileGb = allocated;
-                if (count > 0)
+                try
                 {
-                    PageFileText = string.Format(CultureInfo.InvariantCulture, "{0:0.#} GB · {1}", allocated, where);
+                    using (ManagementObjectSearcher q = new ManagementObjectSearcher("SELECT Name, InitialSize, MaximumSize FROM Win32_PageFileSetting"))
+                    {
+                        foreach (ManagementObject o in q.Get())
+                        {
+                            double maxSize = 0;
+                            try { maxSize = Convert.ToDouble(o["MaximumSize"], CultureInfo.InvariantCulture); } catch { }
+                            if (maxSize > 0) max += maxSize / 1024.0;
+                            else managedSetting = true;
+                            if (string.IsNullOrEmpty(where)) where = Convert.ToString(o["Name"], CultureInfo.InvariantCulture);
+                        }
+                    }
+                }
+                catch { }
+                PageFileGb = allocated;
+                PageFileMaxGb = max;
+                if (!string.IsNullOrEmpty(where))
+                {
                     try { PageFileDrive = Path.GetPathRoot(where); } catch { }
                     if (!string.IsNullOrEmpty(PageFileDrive))
                         PageFileOnSsd = PageFile.MediaTypeOfDrive(PageFileDrive) == 4;
                 }
-                else PageFileText = "Sin page file";
 
                 try
                 {
@@ -475,8 +495,44 @@ namespace Flamingo64
                     }
                 }
                 catch { }
+                // Una entrada con máximo 0 también es "gestionado por Windows"
+                // aunque el flag global esté desactivado.
+                if (managedSetting) PageFileAutomatic = true;
 
-                if (PageFileAutomatic) PageFileText = string.Format(CultureInfo.InvariantCulture, "{0:0.#} GB · gestionado por Windows", allocated);
+                if (count == 0 && string.IsNullOrEmpty(where)) PageFileText = "Sin page file";
+                else if (PageFileAutomatic) PageFileText = string.Format(CultureInfo.InvariantCulture, "{0:0.#} GB · gestionado por Windows", allocated);
+                else
+                {
+                    PageFileText = string.Format(CultureInfo.InvariantCulture, "{0:0.#} GB · {1}", allocated, where);
+                    if (PageFileMaxGb > PageFileGb + 0.05)
+                        PageFileText += string.Format(CultureInfo.InvariantCulture, " (máx {0:0.#} GB)", PageFileMaxGb);
+                }
+
+                // Espacio libre y tamaño de la unidad del page file: Windows solo
+                // puede crecer hasta ahí (y hasta 3x la RAM o un octavo del disco).
+                try
+                {
+                    if (string.IsNullOrEmpty(PageFileDrive))
+                        PageFileDrive = Path.GetPathRoot(Environment.SystemDirectory);
+                    if (!string.IsNullOrEmpty(PageFileDrive))
+                    {
+                        DriveInfo d = new DriveInfo(PageFileDrive);
+                        PageFileFreeGb = d.AvailableFreeSpace / 1073741824.0;
+                        PageFileDriveGb = d.TotalSize / 1073741824.0;
+                    }
+                }
+                catch { }
+
+                double ram = RamGb > 0 ? RamGb : 16.0;
+                if (PageFileAutomatic)
+                {
+                    double cap = PageFileDriveGb > 0 ? Math.Min(Math.Max(3.0 * ram, 4.0), PageFileDriveGb / 8.0) : Math.Max(3.0 * ram, 4.0);
+                    CommitReachGb = ram + Math.Min(PageFileGb + PageFileFreeGb, cap);
+                }
+                else if (PageFileMaxGb > 0) CommitReachGb = ram + PageFileMaxGb;
+                else CommitReachGb = ram + PageFileGb;
+
+                Log.Info("Page file: " + PageFileText + " · alcance " + CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB");
             }
             catch (Exception e) { Log.Warn("Page file: " + e.Message); }
         }
@@ -1126,7 +1182,7 @@ namespace Flamingo64
             extra.Add("VICTORY_FILE_PHYSICAL_DIR=" + Path.Combine(s.EffectiveCacheDir, "physical"));
             if (ramGb > 0 && ramGb <= 32.0) extra.Add("VICTORY_RESIDENCY_LIMITED=1");
             if (s.MemoryTiled) extra.Add("VICTORY_WINDOWS_TILED=1");
-            if (s.MemoryMap) extra.Add("VICTORY_MEMORY_MAP=1");
+            extra.Add("VICTORY_MEMORY_MAP=" + (s.MemoryMap ? "1" : "0"));
             map["extra"] = string.Join("\n", extra.ToArray());
 
             Directory.CreateDirectory(Path.GetDirectoryName(Paths.FoxhoundIni));
@@ -1135,6 +1191,147 @@ namespace Flamingo64
                 lines.Add(p.Key + "=" + Escape(p.Value));
             File.WriteAllLines(Paths.FoxhoundIni, lines.ToArray(), new UTF8Encoding(false));
             Log.Info("Configuración de Foxhound escrita en " + Paths.FoxhoundIni);
+        }
+
+        // El mismo conjunto de switches que Foxhound 0.8.3.5 pone en el entorno de
+        // victory.exe (scripts/play-foxhound.ps1 y launcher/Launcher.cs).
+        static readonly string[] Base = {
+            "VICTORY_THIN=1", "VICTORY_JOIN_PARTS=8", "VICTORY_RELAY=2", "VICTORY_RELAY_COPY=1", "VICTORY_WIDE_BACK=1",
+            "VICTORY_CARD_REHASH_RUNS=1", "VICTORY_JOIN_COPIES=1", "VICTORY_CARD_STEPS=2", "VICTORY_CARD_AWAKE=1",
+            "VICTORY_CARD_BUFFERS_MIN_KB=64", "VICTORY_INDIRECT_WINDOW=1", "VICTORY_INDIRECT_BATCH=2", "VICTORY_UPLOAD_AHEAD=1",
+            "VICTORY_SHOW_AFTER=1", "VICTORY_MAP_THREADS=1", "VICTORY_WC_NO_BACK=1", "VICTORY_WC_NO_BACK_MIN_KB=1024",
+            "VICTORY_SOFT_VIEWS=copies", "VICTORY_TEXTURE_POOL=1", "VICTORY_RIPE_BLOCKS=0", "VICTORY_TEXTURE_NO_WAIT=1",
+            "VICTORY_TEXTURE_CATCHUP=0", "VICTORY_LEVELS_ON_DEMAND=0", "VICTORY_PRELUDE_UPLOADS=1",
+            "VICTORY_SHOW_NEW_LATER=1", "VICTORY_POOL_SMALL=0", "VICTORY_TABLED_REREAD=1", "VICTORY_QUEUE_HOST_TEXTURES=0",
+            "VICTORY_TEXSPK_PASS_MS=8", "VICTORY_PASSES_HOT=1",
+            "VICTORY_SUBMIT_SPLIT=1", "VICTORY_ASK_FIRST=1", "VICTORY_OFF_LINE=1",
+            "VICTORY_FAULT_UNLOCKED=1", "VICTORY_STORE_BESIDE=1", "VICTORY_GUARD_HOT=50",
+            "VICTORY_HEAP_SYNC_FIRST=1", "VICTORY_SYNC_IN_PLACE=1", "VICTORY_SPANS_QUICK=1", "VICTORY_SYNC_FINE=1",
+            "VICTORY_HEAP_SYNC_AT_SUBMIT=1", "VICTORY_HELPER_PRIORITY=1", "VICTORY_AMBIENT=0.8", "VICTORY_AMBIENT_AIR=1.5",
+            "VICTORY_AMBIENT_SPECULAR=1", "VICTORY_EARLY_DEPTH=1", "VICTORY_PIPELINE_BOOK=1"
+        };
+
+        static readonly string[] OwnedExtra = {
+            "VICTORY_FILE_PHYSICAL", "VICTORY_FILE_PHYSICAL_DIR",
+            "VICTORY_RESIDENCY_LIMITED", "VICTORY_WINDOWS_TILED", "VICTORY_MEMORY_MAP"
+        };
+
+        // Los mismos controles por defecto que Foxhound (gameinput.rs). Sin este
+        // archivo, victory.exe arranca con el ratón pero sin teclas: el jugador no
+        // podría moverse. Si Foxhound ya tiene un controls.txt (el jugador cambió
+        // sus teclas allí), se usa ese; si no, se escribe uno con los valores por
+        // defecto y no se pisa nunca.
+        public static string EnsureControls()
+        {
+            try
+            {
+                string foxDir = Path.GetDirectoryName(Paths.FoxhoundIni);
+                string foxControls = Path.Combine(foxDir, "controls.txt");
+                if (File.Exists(foxControls)) return foxControls;
+            }
+            catch { }
+            string path = Path.Combine(Paths.Foxhound, "controls.txt");
+            if (File.Exists(path)) return path;
+            string[] names = {
+                "menu", "view", "a", "b", "x", "y", "up", "down", "left", "right", "lb", "rb",
+                "ls", "rs", "lt", "rt", "move_up", "move_down", "move_left", "move_right",
+                "look_up", "look_down", "look_left", "look_right"
+            };
+            int[] keys = {
+                0x1B, 0, 0x09, 0, 0x0D, 0x20, 0x08, 0, 0x58, 0, 0x59, 0, 0x26, 0, 0x28, 0, 0x25, 0, 0x27, 0,
+                0x51, 0, 0x45, 0, 0x46, 0x10, 0x48, 0x04, 0x5A, 0x02, 0x43, 0x01,
+                0x57, 0, 0x53, 0, 0x41, 0, 0x44, 0, 0x49, 0, 0x4B, 0, 0x4A, 0, 0x4C, 0
+            };
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < names.Length; i++)
+                b.AppendFormat(CultureInfo.InvariantCulture, "{0} {1:X2} {2:X2}\n", names[i], keys[2 * i], keys[2 * i + 1]);
+            b.Append("mouse 1\nsensitivity 1\ninvert_y 0\ndeadzone 0.2\ncurve 1\nfull_at 1200\n");
+            try
+            {
+                Directory.CreateDirectory(Paths.Foxhound);
+                File.WriteAllText(path, b.ToString(), new UTF8Encoding(false));
+                Log.Info("Controles por defecto escritos en " + path);
+            }
+            catch (Exception e) { Log.Warn("Controles: " + e.Message); }
+            return path;
+        }
+
+        // Construye el entorno de victory.exe sin pasar por la ventana de Foxhound:
+        // esa ventana avisa de que hacen falta 52 GB y pide confirmación en cada
+        // arranque, aunque el modo 16 GB ya no use un page file de 40 GB.
+        public static Dictionary<string, string> Environment(LauncherSettings s, GameInfo game, SysInfo sys)
+        {
+            Dictionary<string, string> env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string kv in Base)
+            {
+                int eq = kv.IndexOf('=');
+                env[kv.Substring(0, eq)] = kv.Substring(eq + 1);
+            }
+            env["VICTORY_LAUNCHER_DIR"] = Paths.Foxhound;
+            env["VICTORY_GAME_DIR"] = game != null ? game.Dir : "";
+            if (game != null && !string.IsNullOrEmpty(game.Exe)) env["VICTORY_TITLE_EXE"] = game.Exe;
+            env["VICTORY_DISPLAY"] = "fullscreen";
+            env["VICTORY_LOG"] = "info";
+            env["VICTORY_CONTROLS_FILE"] = EnsureControls();
+            if (s.Resolution == "1440") env["VICTORY_NATIVE_1440P"] = "1";
+            if (s.Fps == "40") env["VICTORY_FRAME_INTERVAL_MS"] = "25";
+            else if (s.Fps == "60") env["VICTORY_FRAME_INTERVAL_MS"] = "16.667";
+            else if (s.Fps == "none") env["VICTORY_FRAME_INTERVAL_MS"] = "0";
+            if (s.Dlss != "off" && File.Exists(Paths.Interposer))
+            {
+                env["VICTORY_DLSS"] = "1";
+                env["VICTORY_DLSS_MODE"] = NormalizeDlss(s.Dlss);
+                env["VICTORY_STREAMLINE_DIR"] = Paths.StreamlineX64;
+            }
+            if (s.Textures == "ondemand") env["VICTORY_LEVELS_ON_DEMAND"] = "1";
+            if (s.PcMemory == "save")
+            {
+                env["VICTORY_WINDOW_KB"] = "1024";
+                env["VICTORY_WINDOW_TAILS"] = "1";
+                env["VICTORY_LOOSE_READ"] = "1";
+                env["VICTORY_STREAM_BOUND"] = "1";
+            }
+            if (s.FpsCounter) env["VICTORY_FPS_OVERLAY"] = "1";
+            if (s.Stats) env["VICTORY_PANEL"] = "1";
+            env["VICTORY_CACHE_DIR"] = s.EffectiveCacheDir;
+
+            // Se conservan los switches que el jugador añada a mano, salvo los de
+            // memoria que el launcher controla.
+            Dictionary<string, string> map = Read();
+            string existing = map.ContainsKey("extra") ? map["extra"] : "";
+            foreach (string raw in existing.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0) continue;
+                int eq = line.IndexOf('=');
+                string name = eq > 0 ? line.Substring(0, eq).Trim() : line;
+                if (!name.StartsWith("VICTORY_", StringComparison.OrdinalIgnoreCase)) name = "VICTORY_" + name;
+                name = name.ToUpperInvariant();
+                if (OwnedExtra.Contains(name)) continue;
+                env[name] = eq > 0 ? line.Substring(eq + 1).Trim() : "";
+            }
+
+            try
+            {
+                string physical = Path.Combine(s.EffectiveCacheDir, "physical");
+                Directory.CreateDirectory(physical);
+                env["VICTORY_FILE_PHYSICAL"] = "1";
+                env["VICTORY_FILE_PHYSICAL_DIR"] = physical;
+            }
+            catch { }
+            if (sys != null && sys.RamGb > 0 && sys.RamGb <= 32.0) env["VICTORY_RESIDENCY_LIMITED"] = "1";
+            if (s.MemoryTiled) env["VICTORY_WINDOWS_TILED"] = "1";
+            env["VICTORY_MEMORY_MAP"] = s.MemoryMap ? "1" : "0";
+            return env;
+        }
+
+        public static Dictionary<string, string> PrepareEnvironment(LauncherSettings s, GameInfo game, SysInfo sys)
+        {
+            Dictionary<string, string> env = Environment(s, game, sys);
+            // Las herramientas de shaders no pueden preguntar a la tarjeta: NVIDIA e
+            // Intel ejecutan oleadas de 32 lanes; AMD, las 64 de la consola.
+            if (sys == null || !sys.Amd) env["VICTORY_HOST_WAVE"] = "32";
+            return env;
         }
 
         static string NormalizeDlss(string v)
@@ -1195,14 +1392,14 @@ namespace Flamingo64
 
     public static class PageFile
     {
-        public const int SizeMb = 40960;
+        // El único tamaño fijo que ofrece el launcher. El modo de 40 GB ya no existe:
+        // o Windows gestiona el page file, o se fijan 4 GB para el modo 16 GB.
         public const int SmallSizeMb = 4096;
-        public const long MinFreeBytes = 45L * 1024 * 1024 * 1024;
         public const long SmallMinFreeBytes = 8L * 1024 * 1024 * 1024;
 
         public static string ChooseDrive(SysInfo sys, GameInfo game)
         {
-            return ChooseDrive(sys, game, MinFreeBytes);
+            return ChooseDrive(sys, game, SmallMinFreeBytes);
         }
 
         public static string ChooseDrive(SysInfo sys, GameInfo game, long minFreeBytes)
@@ -1281,11 +1478,6 @@ namespace Flamingo64
             return 0;
         }
 
-        public static bool Configure(string driveRoot, out string message)
-        {
-            return Configure(driveRoot, SizeMb, out message);
-        }
-
         public static bool Configure(string driveRoot, int sizeMb, out string message)
         {
             message = "";
@@ -1293,7 +1485,7 @@ namespace Flamingo64
             {
                 Paths.Ensure();
                 DriveInfo d = new DriveInfo(driveRoot);
-                long minFree = sizeMb <= 8192 ? SmallMinFreeBytes : MinFreeBytes;
+                long minFree = SmallMinFreeBytes;
                 if (d.AvailableFreeSpace < minFree)
                 {
                     message = "No hay " + (minFree / 1073741824L) + " GB libres en " + driveRoot + ".";
@@ -1309,19 +1501,27 @@ namespace Flamingo64
                 sb.AppendLine("$drive = '" + drive.Replace("'", "''") + "'");
                 sb.AppendLine("$result = '" + result.Replace("'", "''") + "'");
                 sb.AppendLine("try {");
-                sb.AppendLine("  $cs = Get-CimInstance Win32_ComputerSystem");
-                sb.AppendLine("  if ($cs.AutomaticManagedPagefile) { Set-CimInstance -InputObject $cs -Property @{AutomaticManagedPagefile=$false} }");
+                sb.AppendLine("  $cs = Get-WmiObject -Class Win32_ComputerSystem -EnableAllPrivileges");
+                sb.AppendLine("  if ($cs.AutomaticManagedPagefile) {");
+                sb.AppendLine("    $cs.AutomaticManagedPagefile = $false");
+                sb.AppendLine("    try { $cs.Put() | Out-Null } catch { }");
+                sb.AppendLine("  }");
+                sb.AppendLine("  if ((Get-CimInstance -ClassName Win32_ComputerSystem).AutomaticManagedPagefile) { throw 'Windows sigue gestionando el page file.' }");
                 sb.AppendLine("  $name = $drive + 'pagefile.sys'");
-                sb.AppendLine("  $pf = Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -ieq $name }");
-                sb.AppendLine("  if ($pf) { Set-CimInstance -InputObject $pf -Property @{InitialSize=" + sizeMb + ";MaximumSize=" + sizeMb + "} }");
-                sb.AppendLine("  else { New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$name;InitialSize=" + sizeMb + ";MaximumSize=" + sizeMb + "} | Out-Null }");
-                sb.AppendLine("  try { Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -ine $name } | Remove-CimInstance -ErrorAction SilentlyContinue } catch { }");
+                sb.AppendLine("  $settings = @(Get-WmiObject -Class Win32_PageFileSetting -EnableAllPrivileges -ErrorAction SilentlyContinue)");
+                sb.AppendLine("  $pf = $settings | Where-Object { $_.Name -ieq $name } | Select-Object -First 1");
+                sb.AppendLine("  if ($pf) { $pf.InitialSize = " + sizeMb + "; $pf.MaximumSize = " + sizeMb + "; $pf.Put() | Out-Null }");
+                sb.AppendLine("  else { Set-WmiInstance -Class Win32_PageFileSetting -Arguments @{Name=$name;InitialSize=" + sizeMb + ";MaximumSize=" + sizeMb + "} -EnableAllPrivileges | Out-Null }");
+                sb.AppendLine("  foreach ($other in $settings) { if ($other.Name -ine $name) { try { $other.Delete() | Out-Null } catch { } } }");
+                sb.AppendLine("  $check = @(Get-WmiObject -Class Win32_PageFileSetting -EnableAllPrivileges -ErrorAction SilentlyContinue | Where-Object { $_.Name -ieq $name })");
+                sb.AppendLine("  if ($check.Count -eq 0) { throw 'Windows no guardo la configuracion del page file.' }");
+                sb.AppendLine("  if ([int]$check[0].InitialSize -ne " + sizeMb + " -or [int]$check[0].MaximumSize -ne " + sizeMb + ") { throw 'Windows guardo otro tamano de page file.' }");
                 sb.AppendLine("  Set-Content -Path $result -Value 'OK' -Encoding ASCII");
                 sb.AppendLine("} catch {");
                 sb.AppendLine("  Set-Content -Path $result -Value ('ERROR: ' + $_.Exception.Message) -Encoding ASCII");
                 sb.AppendLine("  exit 1");
                 sb.AppendLine("}");
-                File.WriteAllText(script, sb.ToString(), Encoding.ASCII);
+                File.WriteAllText(script, sb.ToString(), new UTF8Encoding(true));
 
                 ProcessStartInfo psi = new ProcessStartInfo("powershell.exe",
                     "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\"");
@@ -1363,6 +1563,87 @@ namespace Flamingo64
                 return false;
             }
         }
+
+        // Devuelve el page file a "gestionado por Windows": sin tamaño fijo, crece
+        // solo hasta donde haga falta. Es la alternativa al page file fijo de 40 GB
+        // y no reserva 40 GB por adelantado.
+        public static bool ConfigureManaged(string driveRoot, out string message)
+        {
+            message = "";
+            try
+            {
+                Paths.Ensure();
+                // Windows crea el page file gestionado en el volumen del sistema.
+                // El espacio que importa es el de esa unidad, no el del juego.
+                string systemRoot = Path.GetPathRoot(Environment.SystemDirectory);
+                if (!string.IsNullOrEmpty(systemRoot))
+                {
+                    DriveInfo d = new DriveInfo(systemRoot);
+                    if (d.AvailableFreeSpace < SmallMinFreeBytes)
+                    {
+                        message = "Quedan menos de " + (SmallMinFreeBytes / 1073741824L) + " GB libres en " + systemRoot +
+                            ". Windows necesita espacio para ampliar el page file cuando el juego lo pida.";
+                        return false;
+                    }
+                }
+                string result = Path.Combine(Paths.Home, "set-pagefile.result");
+                try { if (File.Exists(result)) File.Delete(result); } catch { }
+                string script = Path.Combine(Paths.Home, "set-pagefile-managed.ps1");
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("$ErrorActionPreference = 'Stop'");
+                sb.AppendLine("$result = '" + result.Replace("'", "''") + "'");
+                sb.AppendLine("try {");
+                sb.AppendLine("  $cs = Get-WmiObject -Class Win32_ComputerSystem -EnableAllPrivileges");
+                sb.AppendLine("  if (-not $cs.AutomaticManagedPagefile) {");
+                sb.AppendLine("    $cs.AutomaticManagedPagefile = $true");
+                sb.AppendLine("    try { $cs.Put() | Out-Null } catch { }");
+                sb.AppendLine("  }");
+                sb.AppendLine("  if (-not (Get-CimInstance -ClassName Win32_ComputerSystem).AutomaticManagedPagefile) { throw 'Windows no activo la gestion automatica del page file.' }");
+                sb.AppendLine("  $settings = @(Get-WmiObject -Class Win32_PageFileSetting -EnableAllPrivileges -ErrorAction SilentlyContinue)");
+                sb.AppendLine("  foreach ($pf in $settings) { try { $pf.Delete() | Out-Null } catch { } }");
+                sb.AppendLine("  Set-Content -Path $result -Value 'OK' -Encoding ASCII");
+                sb.AppendLine("} catch {");
+                sb.AppendLine("  Set-Content -Path $result -Value ('ERROR: ' + $_.Exception.Message) -Encoding ASCII");
+                sb.AppendLine("  exit 1");
+                sb.AppendLine("}");
+                File.WriteAllText(script, sb.ToString(), new UTF8Encoding(true));
+
+                ProcessStartInfo psi = new ProcessStartInfo("powershell.exe",
+                    "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\"");
+                psi.UseShellExecute = true;
+                psi.Verb = "runas";
+                psi.WindowStyle = ProcessWindowStyle.Hidden;
+                using (Process p = Process.Start(psi))
+                {
+                    p.WaitForExit(180000);
+                }
+                if (File.Exists(result))
+                {
+                    string text = File.ReadAllText(result).Trim();
+                    if (text == "OK")
+                    {
+                        message = "Page file gestionado por Windows: no se fija ningún tamaño y crecerá solo si el juego lo necesita. Reinicia Windows para aplicar el cambio.";
+                        Log.Info(message);
+                        return true;
+                    }
+                    message = text;
+                    return false;
+                }
+                message = "Windows no confirmó el cambio. Abre 'Configuración avanzada del sistema' y activa 'Administrar automáticamente el tamaño del archivo de paginación'.";
+                return false;
+            }
+            catch (Win32Exception e)
+            {
+                if (e.NativeErrorCode == 1223) message = "Se canceló la petición de administrador.";
+                else message = "No se pudo configurar el page file: " + e.Message;
+                return false;
+            }
+            catch (Exception e)
+            {
+                message = "No se pudo configurar el page file: " + e.Message;
+                return false;
+            }
+        }
     }
 
     public static class ProcessRunner
@@ -1380,6 +1661,12 @@ namespace Flamingo64
             psi.CreateNoWindow = true;
             psi.RedirectStandardOutput = true;
             psi.RedirectStandardError = true;
+            // Un VICTORY_* que quede en la sesión no debe colarse en la partida: el
+            // entorno se construye entero, como hace Foxhound con victory.exe.
+            List<string> inherited = new List<string>();
+            foreach (string key in psi.EnvironmentVariables.Keys)
+                if (key.StartsWith("VICTORY_", StringComparison.OrdinalIgnoreCase)) inherited.Add(key);
+            foreach (string key in inherited) psi.EnvironmentVariables.Remove(key);
             if (env != null)
             {
                 foreach (KeyValuePair<string, string> p in env) psi.EnvironmentVariables[p.Key] = p.Value;
@@ -1458,8 +1745,8 @@ namespace Flamingo64
                 b.AppendLine("Windows: " + sys.WindowsName + " (" + sys.WindowsSub + ")");
                 b.AppendLine("CPU: " + sys.CpuName + " · " + sys.Cores + " núcleos / " + sys.Threads + " hilos");
                 b.AppendLine("GPU: " + sys.GpuName + " · " + (sys.GpuVramGb > 0 ? sys.GpuVramGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB" : "VRAM ?") + " · driver " + sys.GpuDriver);
-                b.AppendLine("RAM: " + sys.RamGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB · comprometible " + sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB");
-                b.AppendLine("Page file: " + sys.PageFileText + (sys.PageFileSafe ? " · seguro" : sys.PageFileSmallOk ? " · 16+4 experimental" : sys.PageFileOk ? " · justo" : " · INSUFICIENTE"));
+                b.AppendLine("RAM: " + sys.RamGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB · comprometible ahora " + sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB · máximo estimado " + sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB");
+                b.AppendLine("Page file: " + sys.PageFileText + (sys.PageFileAutomatic ? " · gestionado" : sys.PageFileSmallOk ? " · 16+4 experimental" : sys.PageFileMaxGb > 0 ? " · fijo" : "") + (sys.MemoryReady ? " · OK" : " · INSUFICIENTE"));
                 b.AppendLine("Disco juego: " + sys.GameDrive + " · " + sys.GameFreeGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB libres");
                 b.AppendLine("Disco launcher: " + sys.HomeDrive + " · " + sys.HomeFreeGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB libres");
                 if (!string.IsNullOrEmpty(sys.GpuWarning)) b.AppendLine("Aviso GPU: " + sys.GpuWarning);

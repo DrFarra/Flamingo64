@@ -507,7 +507,7 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <TextBlock Text="v1.0.6  ·  por DrFarra" Style="{StaticResource Tiny}" Margin="2,10,0,0"/>
+        <TextBlock Text="v1.0.7  ·  por DrFarra" Style="{StaticResource Tiny}" Margin="2,10,0,0"/>
       </StackPanel>
     </Grid>
   </Border>
@@ -806,11 +806,11 @@
                 </Border>
                 <StackPanel Grid.Column="1" Margin="14,0,18,0">
                   <TextBlock Text="Memoria para 16 GB" Style="{StaticResource H3}"/>
-                  <TextBlock x:Name="SysPageWarning" Text="El juego compromete unos 48 GB. Con 16 GB de RAM, el page file debe aportar 40 GB o más. Sin eso, el juego puede cerrarse al cargar la ciudad." Style="{StaticResource Body}" Margin="0,4,0,0"/>
+                  <TextBlock x:Name="SysPageWarning" Text="Windows gestiona el page file: sin tamaño fijo, crece solo cuando el juego lo pide. Las páginas físicas del título van a un archivo del SSD y las ventanas por tiles mantienen el uso bajo. Cierra el navegador y las apps de fondo antes de jugar." Style="{StaticResource Body}" Margin="0,4,0,0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                  <Button x:Name="SysPageAction" Content="Configurar 40 GB" Style="{StaticResource PrimaryButton}" Padding="14,8"/>
-                  <Button x:Name="SysPageSmallAction" Content="Configurar 4 GB (experimental)" Style="{StaticResource GhostButton}" Margin="0,4,0,0" FontSize="10"/>
+                  <Button x:Name="SysPageAction" Content="Usar page file de Windows" Style="{StaticResource PrimaryButton}" Padding="14,8"/>
+                  <Button x:Name="SysPageSmallAction" Content="Page file de 4 GB (experimental)" Style="{StaticResource GhostButton}" Margin="0,4,0,0" FontSize="10"/>
                   <Button x:Name="SysPageOpen" Content="Abrir ajustes de Windows" Style="{StaticResource GhostButton}" Margin="0,4,0,0" FontSize="10"/>
                 </StackPanel>
               </Grid>
@@ -1202,13 +1202,13 @@
                 <TextBlock Text="MEMORIA DEL JUEGO (16 GB)" Style="{StaticResource Label}" Margin="0,8,0,6"/>
                 <WrapPanel>
                   <RadioButton x:Name="TiledOff" GroupName="Tiled" Style="{StaticResource PillRadio}" Content="Ventanas normales"/>
-                  <RadioButton x:Name="TiledOn" GroupName="Tiled" Style="{StaticResource PillRadio}" Content="Ventanas por tiles (experimental)"/>
+                  <RadioButton x:Name="TiledOn" GroupName="Tiled" Style="{StaticResource PillRadio}" Content="Ventanas por tiles (16 GB)"/>
                 </WrapPanel>
                 <WrapPanel>
                   <RadioButton x:Name="MemMapOff" GroupName="MemMap" Style="{StaticResource PillRadio}" Content="Mapa de memoria: off"/>
                   <RadioButton x:Name="MemMapOn" GroupName="MemMap" Style="{StaticResource PillRadio}" Content="Mapa de memoria: on (diagnóstico)"/>
                 </WrapPanel>
-                <TextBlock Text="Las páginas físicas del título se guardan en un archivo temporal del SSD: ahorra 4,7-6 GB de commit. Los tiles solo usan memoria para las páginas usadas; son experimentales y pueden fallar en algunas escenas. El mapa escribe el desglose en el log una vez por minuto." Style="{StaticResource Tiny}" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                <TextBlock Text="Las páginas físicas del título se guardan en un archivo temporal del SSD: ahorra 4,7-6 GB de commit. Las ventanas por tiles solo usan memoria para las páginas usadas y son el modo recomendado con 16 GB. El mapa escribe el desglose en el log una vez por minuto." Style="{StaticResource Tiny}" Margin="0,0,0,4" TextWrapping="Wrap"/>
                 <TextBlock Text="PREPARAR SHADERS" Style="{StaticResource Label}" Margin="0,8,0,6"/>
                 <WrapPanel>
                   <RadioButton x:Name="PrepYes" GroupName="Prep" Style="{StaticResource PillRadio}" Content="Antes del primer arranque (recomendado)"/>

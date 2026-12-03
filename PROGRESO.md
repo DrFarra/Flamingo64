@@ -1,7 +1,7 @@
 # PROGRESO — Flamingo64 Launcher
 
 > Estado durable del proyecto. Actualizar al terminar cada sesión.
-> Última actualización: 2026-12-03 (v1.0.6)
+> Última actualización: 2026-12-03 (v1.0.7)
 
 ## Objetivo
 Publicar un único `Flamingo64.exe` que prepare y ejecute GTA VI build Xbox Series 1.0.2.1 en
@@ -12,8 +12,8 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
 ## No-objetivos
 - No incluye el juego ni lo descarga.
 - No modifica el build del juego.
-- No exige 32 GB de RAM: el diseño es para 16 GB. El modo seguro usa 40 GB de
-  page file; el modo 16 + 4 es experimental y se valida en la máquina objetivo.
+- No exige 32 GB de RAM: el diseño es para 16 GB. El page file queda **gestionado por
+  Windows** (sin 40 GB fijos); la reserva de 4 GB + tiles es solo un fallback.
 - No usa DLSS ni frame generation en los presets nativos.
 - No promete 60 fps en todas las escenas; el rendimiento real se mide en la máquina objetivo.
 
@@ -38,7 +38,8 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
 - Contador de FPS y estadísticas en pantalla añadidos a Ajustes; se escriben como
   `fps_counter=on/off` y `stats=on/off` en `launcher.ini` (probado).
 - El page file se elige preferentemente en SSD (`MSFT_PhysicalDisk.MediaType`); la página
-  Equipo muestra si está en SSD o avisa si está en HDD. Umbral unificado en 45 GB libres.
+  Equipo muestra si está en SSD o avisa si está en HDD. El archivo físico y la caché piden
+  8 GB libres en la unidad del launcher.
 - **Laboratorio de memoria** (`tools/MemoryLab`): mide commit real de memoria privada,
   secciones de pagefile, secciones de archivo y ventanas por tiles. En 4 GiB: privada
   +4.084 MB, pagefile +4.107 MB, archivo −9 MB (ruido), tiles +15 MB con 271 MB de working
@@ -48,8 +49,9 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
   SSD, `VICTORY_RESIDENCY_LIMITED=1` con 32 GB o menos, interruptor experimental de
   `VICTORY_WINDOWS_TILED=1` y diagnóstico `VICTORY_MEMORY_MAP=1` en Ajustes.
 - **Page file de 4 GB**: opción explícita en Equipo. Al aceptarla, activa las ventanas por
-  tiles y avisa de que es experimental; el modo seguro de 40 GB sigue disponible. El
-  script ahora elimina page files de otras unidades para que el tamaño sea el elegido.
+  tiles y avisa de que es experimental; el modo seguro de 40 GB se eliminó en v1.0.7 y el
+  page file por defecto es el gestionado por Windows. El script ahora elimina page files de
+  otras unidades para que el tamaño sea el elegido.
 - El cargador de perfil acepta `pipelines.bin` y avisa si falta `interface_canvas` o la lista
   de pipelines. Así se puede usar el perfil 0.8.3.5 (HUD a tamaño consola) cuando el usuario lo
   consiga, sin que el launcher lo sobrescriba.
@@ -73,16 +75,37 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
   `launcher.ini` (Foxhound recrea el entorno de `victory.exe`), el modo 4 GB activa las
   ventanas por tiles y `Preparar y jugar` exige 52 GB comprometibles o el modo 16+4
   explícito. Asset verificado y arrancado en demo.
+- Release **v1.0.7** publicada: se elimina la Fase A de 40 GB y el requisito de 52 GB.
+  Asset de 68.660.736 bytes, SHA-256
+  `DE9A34BD82FCBD17AA878491CE6F4B4BFECB2F5B217249E3FD9392AE37E4C342`, versión 1.0.7.0.
+  - `SysInfo` calcula `CommitReachGb` (RAM + lo que el page file podría crecer: 3x RAM o
+    un octavo del disco, con el espacio libre real) y `MemoryReady` ya no exige 40 GB.
+  - El page file por defecto es el de Windows; `PageFile.ConfigureManaged` lo devuelve a
+    "gestionado" si estaba fijo o desactivado. El modo 4 GB + tiles sigue disponible como
+    fallback y activa tiles solo.
+  - `LaunchGame` ejecuta `victory.exe run "<juego>" --console series-x|series-s --execute`
+    directamente: se salta la ventana de 52 GB y los diálogos de Foxhound. `--prepare`
+    sigue usando `Foxhound.exe --prepare` (no muestra ese aviso).
+  - `FoxhoundConfig.Environment` construye el entorno completo de victory (Base de
+    Foxhound 0.8.3.5, resolución nativa, DLSS, fps, texturas, `pc_memory=save`, archivo
+    físico, residencia limitada, tiles, mapa y `VICTORY_CONTROLS_FILE`). Se eliminan los
+    `VICTORY_*` heredados antes de aplicarlo.
+  - `EnsureControls` escribe el mapa de teclas por defecto de Foxhound (30 líneas) o usa
+    `%LOCALAPPDATA%\foxhound\controls.txt` si el jugador ya lo personalizó.
+  - Las tiles se activan solas con 20 GB de RAM o menos; el mapa de memoria queda opt-in.
+  - UI y textos sin referencias a 40 GB; el botón principal es **Usar page file de Windows**.
 
 ### Siguiente
 0. Si consigues el perfil 0.8.3.5, cárgalo en **Perfil → Elegir otros archivos** antes de
    medir: corrige el tamaño del HUD y añade la lista de pipelines. Sin él, el mundo es 1:1
-   pero el HUD se ve algo más grande. El procedimiento completo de las tres fases (40 GB,
-   4 GB y 60 fps) está en `docs/VALIDACION.md`.
+   pero el HUD se ve algo más grande. El procedimiento completo (page file gestionado,
+   reserva 4 GB y 60 fps) está en `docs/VALIDACION.md`.
 1. En la máquina objetivo (RTX 5070), ejecutar el flujo real: `--prepare`, primer arranque
-   con el page file actual y medir con el contador de FPS. Después repetir con 4 GB +
-   ventanas por tiles + `VICTORY_MEMORY_MAP=1`, anotar el pico de commit de las 7
-   categorías y comparar. Si aparece `Failed to allocate`, volver a 40 GB.
+   con el page file gestionado y medir con el contador de FPS. No debe aparecer ningún
+   aviso de 52 GB ni pedir 40 GB. Después, solo si aparece `Failed to allocate`, repetir
+   con 4 GB + ventanas por tiles + `VICTORY_MEMORY_MAP=1`, anotar el pico de commit de las
+   7 categorías y comparar. Si sigue fallando, volver al page file gestionado y enviar el
+   informe; no volver a 40 GB.
 2. Medir Series X · 30 (1440p), Series X · 60+ (1440p sin límite) y Series S · 30 (1080p) en
    una zona con tráfico y vegetación. Documentar mediana y mínimo, no impresiones.
 3. Si Series X · 30 baja de 30 de forma sostenida, dejar Series S 1080p como preset
@@ -115,17 +138,20 @@ Start-Process .\dist\Flamingo64.exe
 - WPF sobre .NET Framework 4.8, compilado con `csc.exe`; XAML en runtime con `XamlReader`.
 - Repo privado: el launcher embebe Foxhound, Streamline, perfil y tablas para que el usuario
   descargue un solo archivo.
-- Foxhound sigue siendo el runner; el launcher solo orquesta.
-- El page file tiene dos modos: **40 GB seguro** (por defecto) y **4 GB experimental**
-  (16 GB + 4 GB, activa tiles). Se configura con PowerShell elevado y elimina page files
-  de otras unidades para que el tamaño sea el elegido.
+- Foxhound sigue siendo el runtime; el launcher lanza `victory.exe` directamente y usa
+  `Foxhound.exe --prepare` solo para traducir shaders y compilar pipelines.
+- El page file queda **gestionado por Windows** por defecto: sin tamaño fijo, Windows lo
+  amplía solo si el juego lo pide. No se reservan 40 GB. **4 GB + tiles** es un fallback
+  explícito para `Failed to allocate`; `ConfigureManaged` devuelve el sistema a automático.
 - Las páginas físicas del título van siempre a un archivo temporal del SSD
   (`VICTORY_FILE_PHYSICAL=1`): el laboratorio confirma que no suman commit.
-- Las ventanas por tiles (`VICTORY_WINDOWS_TILED=1`) son experimentales y se activan con
-  el modo 4 GB o a mano en Ajustes. El modo seguro no las usa.
+- Las ventanas por tiles (`VICTORY_WINDOWS_TILED=1`) se activan solas con 20 GB de RAM o
+  menos y también con el modo 4 GB; se pueden cambiar a mano en Ajustes.
 - Los switches `VICTORY_*` se escriben en `extra` de `launcher.ini`: Foxhound recrea el
   entorno de `victory.exe` y solo reenvía esas líneas. Se conservan los que el jugador
-  añada a mano.
+  añada a mano. El lanzamiento directo usa el mismo `FoxhoundConfig.Environment`.
+- `VICTORY_CONTROLS_FILE` apunta al `controls.txt` de Foxhound si existe; si no, se escribe
+  el mapa por defecto (teclas WASD, ratón, mando). Sin él, victory arranca sin teclas.
 - `VICTORY_RESIDENCY_LIMITED=1` se fuerza con 32 GB o menos para que el motor use los
   presupuestos pequeños aunque la detección falle.
 - `launcher.ini` se escribe en `%LOCALAPPDATA%\foxhound\launcher.ini`; para pruebas existe
@@ -133,21 +159,22 @@ Start-Process .\dist\Flamingo64.exe
 - El payload se extrae en `%LOCALAPPDATA%\Flamingo64` (override: `FLAMINGO64_HOME`).
 - La v1.0.5 compiló `victory.exe` con `--profile dist` (LTO fat y `codegen-units=1`) y
   `target-cpu=znver5`. El perfil `release` normal no lleva LTO; usarlo dejaba rendimiento
-  sobre la mesa. La v1.0.6 reutiliza ese mismo binario. Exige AVX-512 (el 9800X3D lo tiene).
+  sobre la mesa. La v1.0.7 reutiliza ese mismo binario. Exige AVX-512 (el 9800X3D lo tiene).
 - Los tres cambios de E/S del archivo físico (preasignación, sin compresión, no indexado y
   prefetch de hasta 1 MiB) están documentados en `docs/PARCHE-VICTORY.md`, porque el fuente
   de Foxhound vive fuera del repo.
 
 ## Evidencia de verificación
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
-- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.6.
-- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.5.
+- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.7.
+- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.6.
+- Release v1.0.5: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.5.
 - Release v1.0.4: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.4.
 - Release v1.0.3: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.3.
 - Release v1.0.2: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.2.
 - Release v1.0.1: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.1.
 - Release v1.0.0: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
-- `dist/Flamingo64.exe`: 68.644.352 bytes con payload embebido, versión 1.0.6.0.
+- `dist/Flamingo64.exe`: 68.660.736 bytes con payload embebido, versión 1.0.7.0.
 - **v1.0.5**: asset de 68.644.352 bytes, SHA-256
   `2AB9036EFF69AC3F05630217970883773A2A9F79E895855499C5329A94AAB6DE`, descargado de
   GitHub con el mismo tamaño, versión 1.0.5.0 y hash; arranca en modo demo
@@ -170,7 +197,8 @@ Start-Process .\dist\Flamingo64.exe
 - SHA-256 del `.exe` v1.0.1: `3811B83B23C58EA9749770BDEBA2A1D4D1817814366D09E9FD2C74EC7A657A31`.
 - SHA-256 del `.exe` v1.0.0: `F95C948F45C00F97E76AC21F050B639CDB899C245C7BF29BFE12EF565948B20C`.
 - `Foxhound.exe` SHA-256: `67F7BD86701A588FD7DF55D333B9CB48776DAD85FB20CBC9618BA40C435E291A`.
-- `victory.exe` SHA-256: `3006CBDEB0541705CB13C814BCB8D2392E6A08E4EB273222EB3535DB2DD62968`.
+- `victory.exe` AVX2 oficial (pruebas en el i5): `3006CBDEB0541705CB13C814BCB8D2392E6A08E4EB273222EB3535DB2DD62968`.
+- `victory.exe` embebido Zen 5: `60DC3819CC508102C46570D575651ED4014CAAF4E90509FE15989120CB3D3EB0`.
 - Captura real: `artifacts/screenshots/live-ready.png` (juego detectado, componentes listos).
 - La extracción de prueba usó `FLAMINGO64_HOME` dentro de `artifacts/` y no tocó `%LOCALAPPDATA%\Flamingo64` ni el `launcher.ini` real.
 - El `.exe` v1.0.1 descargado de la release genera `artifacts/screenshots/release-1.0.1-downloaded.png`.

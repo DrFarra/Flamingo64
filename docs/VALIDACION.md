@@ -3,58 +3,74 @@
 > Esta es la prueba que falta. En el PC de desarrollo no hay una GPU con Shader Model 6.6,
 > así que el juego no puede arrancar. Todo lo que sigue se ejecuta en el PC con la RTX 5070.
 >
-> **El SSD del PC objetivo es una Crucial BX500 (SATA, sin DRAM).** La Fase A (40 GB)
-> sirve para el primer arranque y para comprobar que el juego carga, pero no es el modo
-> de uso: paginar decenas de GB contra esa unidad produce tirones. Para jugar, usa la
-> Fase B (4 GB + archivo físico + tiles). La v1.0.5 preasigna el archivo, desactiva su
-> compresión y agrupa las lecturas; si el working set supera la RAM, seguirá habiendo E/S.
+> **La v1.0.7 ya no exige un page file de 40 GB.** El modo por defecto deja el page file
+> gestionado por Windows: sin tamaño fijo, Windows lo amplía solo si el juego lo pide. La
+> Fase A de 40 GB ya no existe. La reserva de 4 GB + tiles queda solo para el caso de que
+> el juego se cierre con `Failed to allocate`.
+>
+> **El SSD del PC objetivo es una Crucial BX500 (SATA, sin DRAM).** Paginar decenas de GB
+> contra esa unidad produce tirones. Por eso el page file gestionado (que crece solo lo
+> necesario) y los ahorros de archivo físico + tiles son el modo de uso; no se reservan
+> 40 GB por adelantado.
 
 ## Qué queremos demostrar
 
-1. Que el juego carga y se mantiene estable con **16 GB de RAM + 40 GB de page file**.
-2. Que el modo **16 GB + 4 GB** (páginas físicas en archivo + ventanas por tiles) también
-   carga y no aparece `Failed to allocate`.
-3. Cuántos fps reales dan los presets **Series X · 30** y **Series X · 60+** en tres zonas:
+1. Que el juego carga y se mantiene estable con **16 GB de RAM + page file gestionado por
+   Windows**, sin tocar el page file y sin 40 GB fijos.
+2. Que la preparación de shaders (`--prepare`) termina sin el aviso de 52 GB de Foxhound.
+3. Que la reserva **4 GB + páginas físicas en archivo + tiles** también carga si el modo
+   gestionado fallara, sin volver a 40 GB.
+4. Cuántos fps reales dan los presets **Series X · 30** y **Series X · 60+** en tres zonas:
    ciudad, autopista y campo con lluvia.
-4. Si el HUD y los menús quedan al tamaño de consola a 1440p (hace falta el perfil 0.8.3.5).
+5. Si el HUD y los menús quedan al tamaño de consola a 1440p (hace falta el perfil 0.8.3.5).
 
 ## Antes de empezar
 
-- Launcher **v1.0.5** o posterior (build Zen 5, preasignación y prefetch del archivo físico).
+- Launcher **v1.0.7** o posterior.
 - Driver NVIDIA **570 o superior**.
 - Juego build **1.0.2.1** completo, en SSD.
 - Perfil **0.8.3.5** si lo tienes: **Perfil → Añadir** y elige `profile.toml` junto a
   `bcpack-tables.bin` y `pipelines.bin`. Sin ese perfil, el HUD a 1440p puede salir grande.
 - Cierra navegador, Discord y overlays. El layer avisa de paginación con poca RAM libre.
+- **No cambies el page file**: en Windows 11 lo normal es que ya esté gestionado
+  automáticamente. El launcher lo detecta y no pide nada.
 
-## Fase A · modo seguro (40 GB)
+## Fase 1 — page file gestionado por Windows (modo por defecto)
 
-> En la BX500, esta fase es solo para el primer arranque: valida que el juego carga y
-> que el perfil coincide. No la uses para sesiones largas; para jugar, pasa a la Fase B.
-
-1. **Equipo → Configurar 40 GB**. Acepta el permiso de administrador y reinicia.
+1. Abre el launcher y mira **Equipo → Page file**. Debe decir **«Windows gestiona · hasta
+   X GB»** y la memoria debe salir en verde. Si dice «Sin page file» o el aviso está en
+   ámbar, pulsa **Usar page file de Windows**, acepta el permiso de administrador y reinicia.
+   En el caso normal no hay que pulsar nada ni reiniciar.
 2. **Juego → Preparar shaders**. Tarda 10–40 minutos; no cierres la ventana. Anota si termina
-   bien y cuánto tarda.
+   bien y cuánto tarda. Ya no debe aparecer ninguna ventana de Foxhound pidiendo 52 GB.
 3. **Ajustes**: Series X · 30 nativo, 1440p, DLSS off, 30 fps, memoria «Ahorrar (16 GB)»,
-   ventanas normales, mapa de memoria **on**.
+   ventanas por tiles activadas (se activan solas con 16 GB), mapa de memoria **on**.
 4. Juega 10 minutos por zona:
    - centro de la ciudad con tráfico;
    - autopista a velocidad máxima;
    - campo con lluvia o vegetación densa.
 5. Anota por zona: fps medio, fps mínimo, tirones y cualquier artefacto visual.
 6. **Registro → Guardar informe**. Se crea un ZIP en el escritorio.
+7. En el log del juego (`%LOCALAPPDATA%\Flamingo64\logs\victory-*.log`) busca `Failed to
+   allocate`, `PROFILE loaded` e `imports bound ... missing=0`. Adjunta el ZIP.
 
-## Fase B · modo 16 GB + 4 GB
+## Fase 2 — reserva 4 GB + tiles (solo si la Fase 1 falla)
 
-1. **Equipo → Configurar 4 GB (experimental)**. Acepta y reinicia. El launcher activa las
+> Úsala solo si la Fase 1 se cierra con `Failed to allocate` o el launcher marca la memoria
+> en ámbar. No es el modo recomendado en la BX500: un page file fijo de 4 GB más tiles
+> reduce el commit, pero la memoria privada del layer sigue contando.
+
+1. **Equipo → Page file de 4 GB (experimental)**. Acepta y reinicia. El launcher activa las
    ventanas por tiles automáticamente.
 2. Repite la misma ruta de 10 minutos por zona.
 3. Busca en el registro `Failed to allocate`, cierres, texturas que no cargan o menús rotos.
 4. **Registro → Guardar informe**.
-5. En el log de Foxhound busca las líneas `memory map (...)` (una por minuto). Anota el
-   **pico de committed** y las categorías que más crecen.
+5. En el log del juego busca las líneas `memory map (...)` (una por minuto). Anota el pico
+   de committed y las categorías que más crecen.
+6. Si falla, vuelve a **Equipo → Usar page file de Windows** y reinicia. No hay que volver
+   a 40 GB.
 
-## Fase C · 60 fps
+## Fase 3 — 60 fps
 
 1. **Ajustes → Series X · 60+ nativo** (sin límite de fps, DLSS off, 1440p).
 2. Mide las mismas tres zonas. Si baja de 30, vuelve al preset de 30.
@@ -64,11 +80,12 @@
 
 | Resultado | Decisión |
 |---|---|
-| Fase A estable a 30 fps | En un NVMe, usa 40 GB como modo principal. |
-| Fase A con tirones en la BX500 | Normal: el pagefile de 40 GB castiga el disco. Para jugar, pasa a Fase B. |
-| Fase B estable y pico < ~19 GB | Puedes quedarte en 16 + 4; guarda el informe. |
-| Fase B falla con `Failed to allocate` | Vuelve a 40 GB (en la BX500, con tirones). El modo 4 GB necesita más ahorro o el perfil 0.8.3.5. |
-| Fase C supera 30 estables | Usa 60+ en escenas ligeras; no fuerces 60 en ciudad. |
+| Fase 1 estable a 30 fps | Quédate en el page file gestionado. No hace falta 40 GB. |
+| Fase 1 con tirones en la BX500 | Normal si Windows amplía el archivo: prueba Series S 1080p y cierra apps de fondo. |
+| Fase 1 falla con `Failed to allocate` | Pasa a la Fase 2 (4 GB + tiles). Si sigue, adjunta el informe. |
+| Fase 2 estable y pico < ~19 GB | Puedes quedarte en 4 GB + tiles; guarda el informe. |
+| Fase 2 también falla | Vuelve al page file gestionado y envía el informe; el problema no es el tamaño del page file. |
+| Fase 3 supera 30 estables | Usa 60+ en escenas ligeras; no fuerces 60 en ciudad. |
 | HUD grande a 1440p | Falta el perfil 0.8.3.5; instálalo en Perfil. |
 
 ## Qué enviar de vuelta
@@ -77,6 +94,7 @@
 - Por zona: fps medio, fps mínimo y si hubo tirones.
 - Si apareció `Failed to allocate`, texturas rotas o cierres.
 - Si el perfil instalado es el 0.8.3 o el 0.8.3.5.
+- El valor de **Equipo → Page file** (gestionado, 4 GB o sin page file) antes de cada fase.
 
-Con eso se decide si el modo 4 GB se queda, si hay que volver a 40 GB y qué preset es el
-suelo real en la RTX 5070.
+Con eso se decide si el modo gestionado se queda como principal, si la reserva de 4 GB
+mejora algo en la BX500 y qué preset es el suelo real en la RTX 5070.
