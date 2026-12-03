@@ -697,7 +697,7 @@ namespace Flamingo64
         void WriteConfigSafe()
         {
             if (_demo || _game == null || !_game.Valid) return;
-            try { FoxhoundConfig.Write(_settings, _game); }
+            try { FoxhoundConfig.Write(_settings, _game, _sys != null ? _sys.RamGb : 0); }
             catch (Exception e) { Log.Warn("No se pudo escribir la configuración de Foxhound: " + e.Message); }
         }
 
@@ -723,38 +723,7 @@ namespace Flamingo64
             {
                 if (!(await EnsureComponentsAsync())) return;
 
-                if (!_sys.PageFileOk)
-                {
-                    string drive = PageFile.ChooseDrive(_sys, _game);
-                    if (string.IsNullOrEmpty(drive))
-                    {
-                        MessageBox.Show(this, "No hay una unidad con 45 GB libres para el page file. Libera espacio y vuelve a intentarlo.", "Memoria", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        return;
-                    }
-                    MessageBoxResult r = MessageBox.Show(this,
-                        "Windows puede dar hasta " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB de memoria (RAM + page file).\n" +
-                        "El juego compromete unos 48 GB.\n\n" +
-                        "¿Configurar un page file fijo de 40 GB en " + drive + "?\n" +
-                        "Se pedirá permiso de administrador y hará falta reiniciar Windows.",
-                        "Configurar memoria", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                    if (r != MessageBoxResult.Yes) return;
-                    {
-                        string msg = "";
-                        bool ok = false;
-                        ShowOverlay("Configurando page file", "Se abrirá una ventana de administrador. Acepta el cambio para dar al juego 40 GB de memoria virtual.", false);
-                        await Task.Run(delegate { string local; ok = PageFile.Configure(drive, out local); msg = local; });
-                        if (ok)
-                        {
-                            FinishOverlay("Page file configurado", msg, true);
-                            Log.Info(msg);
-                            MessageBoxResult reboot = MessageBox.Show(this, msg + "\n\n¿Reiniciar Windows ahora?", "Reiniciar", MessageBoxButton.YesNo, MessageBoxImage.Question);
-                            if (reboot == MessageBoxResult.Yes) Process.Start("shutdown", "/r /t 15");
-                            return;
-                        }
-                        FinishOverlay("No se pudo configurar", msg, false);
-                        return;
-                    }
-                }
+                if (!(await EnsureMemoryAsync())) return;
 
                 WriteConfigSafe();
                 if (_settings.AutoPrepare && !_settings.Prepared)
@@ -780,6 +749,16 @@ namespace Flamingo64
                 _busy = false;
                 UpdateUi();
             }
+        }
+
+        async Task<bool> EnsureMemoryAsync()
+        {
+            if (_sys == null) return true;
+            if (_sys.PageFileSafe) return true;
+            // 16 GB + 4 GB solo se acepta si el jugador lo eligió (tiles ya activados).
+            if (_sys.PageFileSmall && _settings.MemoryTiled) return true;
+            await ConfigurePageFileAsync(false);
+            return false;
         }
 
         async Task<bool> EnsureComponentsAsync()
@@ -961,6 +940,7 @@ namespace Flamingo64
             try
             {
                 WriteConfigSafe();
+                if (!(await EnsureMemoryAsync())) return;
                 await RunPrepareAsync();
             }
             finally
@@ -1243,6 +1223,14 @@ namespace Flamingo64
             bool already = small ? _sys.PageFileSmallOk : _sys.PageFileSafe;
             if (already)
             {
+                if (small && !_settings.MemoryTiled)
+                {
+                    _settings.MemoryTiled = true;
+                    _settings.Save();
+                    UpdateUi();
+                    Toast("Ventanas por tiles activadas para el modo 16 GB + 4 GB. Reinicia el juego.", true);
+                    return;
+                }
                 OpenWindowsMemorySettings();
                 Toast("Windows ya puede dar " + _sys.CommitGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB.", true);
                 return;

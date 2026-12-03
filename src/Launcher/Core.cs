@@ -1071,7 +1071,7 @@ namespace Flamingo64
 
     public static class FoxhoundConfig
     {
-        public static void Write(LauncherSettings s, GameInfo game)
+        public static void Write(LauncherSettings s, GameInfo game, double ramGb)
         {
             Dictionary<string, string> map = Read();
             map["game_exe"] = game != null && game.ExeOk ? game.Exe : "";
@@ -1103,6 +1103,31 @@ namespace Flamingo64
             map["cache_dir"] = s.EffectiveCacheDir;
             if (File.Exists(Paths.Interposer)) map["streamline_dir"] = Paths.StreamlineX64;
             else map.Remove("streamline_dir");
+
+            // Foxhound builds victory.exe's environment from scratch and only forwards the
+            // VICTORY_* lines in "extra"; variables set on Foxhound.exe itself are dropped.
+            // Keep any switch the player added by hand and replace only the ones we own.
+            List<string> extra = new List<string>();
+            string existing = map.ContainsKey("extra") ? map["extra"] : "";
+            foreach (string raw in existing.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0) continue;
+                int eq = line.IndexOf('=');
+                string name = eq > 0 ? line.Substring(0, eq).Trim() : line;
+                if (!name.StartsWith("VICTORY_", StringComparison.OrdinalIgnoreCase)) name = "VICTORY_" + name;
+                name = name.ToUpperInvariant();
+                if (name == "VICTORY_FILE_PHYSICAL" || name == "VICTORY_FILE_PHYSICAL_DIR" ||
+                    name == "VICTORY_RESIDENCY_LIMITED" || name == "VICTORY_WINDOWS_TILED" ||
+                    name == "VICTORY_MEMORY_MAP") continue;
+                extra.Add(line);
+            }
+            extra.Add("VICTORY_FILE_PHYSICAL=1");
+            extra.Add("VICTORY_FILE_PHYSICAL_DIR=" + Path.Combine(s.EffectiveCacheDir, "physical"));
+            if (ramGb > 0 && ramGb <= 32.0) extra.Add("VICTORY_RESIDENCY_LIMITED=1");
+            if (s.MemoryTiled) extra.Add("VICTORY_WINDOWS_TILED=1");
+            if (s.MemoryMap) extra.Add("VICTORY_MEMORY_MAP=1");
+            map["extra"] = string.Join("\n", extra.ToArray());
 
             Directory.CreateDirectory(Path.GetDirectoryName(Paths.FoxhoundIni));
             List<string> lines = new List<string>();

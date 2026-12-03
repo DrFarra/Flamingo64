@@ -507,7 +507,7 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <TextBlock Text="v1.0.5  ·  por DrFarra" Style="{StaticResource Tiny}" Margin="2,10,0,0"/>
+        <TextBlock Text="v1.0.6  ·  por DrFarra" Style="{StaticResource Tiny}" Margin="2,10,0,0"/>
       </StackPanel>
     </Grid>
   </Border>

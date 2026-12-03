@@ -39,20 +39,25 @@ decenas de GB contra esa unidad produce tirones y retrasos de texturas. Para jug
 modo **4 GB + archivo físico + tiles**; el de 40 GB queda para el primer arranque y para
 comprobar que el juego carga. La v1.0.5 preasigna el archivo físico, desactiva su compresión
 NTFS, lo excluye del indexador y agrupa las lecturas en bloques de hasta 1 MiB
-(`docs/MEMORIA.md`).
+(`docs/MEMORIA.md`). La v1.0.6 corrige dos fallos de primer arranque: los switches de memoria
+no llegaban a `victory.exe` porque Foxhound reconstruye su entorno, y el modo 4 GB podía
+arrancar sin tiles; ahora el modo seguro de 40 GB se exige antes de preparar salvo que el
+modo 16+4 se haya elegido explícitamente.
 
 ## Descarga y uso
 
 1. Entra en [Releases](https://github.com/DrFarra/Flamingo64/releases/latest) y descarga
-   `Flamingo64.exe` (**v1.0.5** o posterior). La v1.0.5 usa un `victory.exe` compilado para
+   `Flamingo64.exe` (**v1.0.6** o posterior). La v1.0.6 usa un `victory.exe` compilado para
    Zen 5 (AVX-512); si cambias de CPU, usa la v1.0.4, que es genérica.
 2. Ejecútalo. Al no estar firmado, Windows puede mostrar SmartScreen:
    **Más información → Ejecutar de todas formas**.
 3. Pulsa **Examinar** y elige la carpeta que contiene `game_scarlett_master.exe` y los `.rpf`.
 4. Pulsa **Preparar y jugar**.
    - La primera vez extrae los componentes en `%LOCALAPPDATA%\Flamingo64`.
-   - Si el page file no llega a 40 GB, pide permisos de administrador, lo configura y ofrece
-     reiniciar. Acepta el reinicio.
+   - Si el page file no llega a 52 GB comprometibles, pide permisos de administrador,
+     configura 40 GB y ofrece reiniciar. Acepta el reinicio. El modo **4 GB + tiles** solo
+     se usa si lo eliges en **Equipo → Configurar 4 GB (experimental)**; el launcher activa
+     las tiles y no vuelve a pedir los 40 GB mientras ese modo esté activo.
    - Tras reiniciar, vuelve a abrir el launcher y pulsa **Preparar y jugar**. La primera
      preparación de shaders puede tardar entre 10 y 40 minutos.
    - Cuando termina, el juego arranca con el preset elegido.
