@@ -41,8 +41,8 @@
 ## Fase 0 — comprobaciones del launcher (5 minutos)
 
 1. Copia el `.exe` a una carpeta limpia y ejecútalo. La primera vez debe extraer 31 archivos
-   (30 componentes + `.payload`) sin errores. Si ya tenías una instalación, puede conservar
-   tu `profile.toml` y tus tablas.
+   de payload (30 componentes + `.payload`) sin errores; además crea `settings.ini` y el
+   registro. Si ya tenías una instalación, puede conservar tu `profile.toml` y tus tablas.
 2. Abre una segunda instancia: debe enfocar la primera y cerrarse con «Flamingo64 ya está
    abierto», sin extraer ni escribir ajustes dos veces.
 3. Pulsa **Preparar y jugar**. Antes de la preparación debe comprobar el perfil; si todo está
