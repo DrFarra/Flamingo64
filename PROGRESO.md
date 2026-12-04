@@ -1,7 +1,7 @@
 # PROGRESO — Flamingo64 Launcher
 
 > Estado durable del proyecto. Actualizar al terminar cada sesión.
-> Última actualización: 2026-12-03 (v1.0.8)
+> Última actualización: 2026-12-03 (v1.0.9)
 
 ## Objetivo
 Publicar un único `Flamingo64.exe` que prepare y ejecute GTA VI build Xbox Series 1.0.2.1 en
@@ -39,7 +39,7 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
   `fps_counter=on/off` y `stats=on/off` en `launcher.ini` (probado).
 - El page file se elige preferentemente en SSD (`MSFT_PhysicalDisk.MediaType`); la página
   Equipo muestra si está en SSD o avisa si está en HDD. El archivo físico y la caché piden
-  10 GiB libres en la unidad del launcher; si no llegan, el launcher avisa antes de preparar
+  16 GiB libres en la unidad del launcher; si no llegan, el launcher avisa antes de preparar
   y ofrece elegir otra carpeta.
 - **Laboratorio de memoria** (`tools/MemoryLab`): mide commit real de memoria privada,
   secciones de pagefile, secciones de archivo y ventanas por tiles. En 4 GiB: privada
@@ -110,26 +110,72 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
     si el payload cambió.
   - Preflight de 10 GiB libres en la unidad de la caché antes de preparar o jugar: avisa,
     permite elegir otra carpeta o continuar, y cancela el arranque si se cierra el diálogo.
-    La ruta de caché muestra el espacio libre y los diagnósticos lo incluyen.
+    La ruta de caché muestra el espacio libre y los diagnósticos lo incluyen. La v1.0.9
+    sube el umbral a 16 GiB (10 de caché + 6 del archivo físico).
   - Pruebas: `test-direct-env.ps1`, `test-extra-config.ps1`, `test-profile-stamp.ps1` y
     `test-payload-preserve.ps1` en verde.
+- **v1.0.9** (código y artefactos verificados; release pendiente de decisión): auditoría de
+  primer arranque.
+  - `ShaderStamp` añade resolución, identidad del juego (carpeta, `.exe` y RPFs) e identidad
+    de `victory.exe`: cambiar de copia o de build invalida la caché de shaders.
+  - `ProfileCheck` ejecuta `victory.exe title-profile status "<exe>"` (30 s) y parsea el
+    formato real de 0.8.3.5: `PROFILE loaded/not-loaded/refused`, `groups`, `tables`,
+    `bcpack` y `exe=differs`. Antes de preparar avisa y ofrece Series S 1080p si faltan los
+    grupos del preset; detecta AVX-512 ausente (`0xC000001D`) con mensaje propio.
+  - La sonda real contra `Flamingo64\Juego\game_scarlett_master.exe` devolvió
+    `PROFILE loaded ... | groups=frame_rate,native_output,scene_scale,upscaler_path |
+    tables=ok | roles=19/22 | bcpack=ok | file=...\profile.toml`, sin `exe=differs`.
+    El `victory.exe` de release contiene `title-profile`, `PROFILE loaded` y `not-loaded`.
+  - `CommitReachWith` descuenta 8 GiB de reserva de disco y 16 GiB de caché cuando comparte
+    volumen con el page file; `MemoryReady` exige 48 GB pero ya no bloquea: avisa y deja
+    seguir. El page file gestionado por Windows no se toca. `CacheMinFreeGb` sube a 16.
+  - `--prepare --game` recibe el `.exe` concreto, no la carpeta.
+  - `FoxhoundConfig.Write` decide `VICTORY_FILE_PHYSICAL` con la misma sonda de escritura
+    que el arranque directo y escribe `0` si falla (antes escribía siempre `1`, aunque
+    `Environment` lo desactivara). `Environment` elimina una carpeta física heredada.
+  - Extracción atómica (`.flamingo-tmp` + `File.Replace`/`File.Move`) y `KeepExisting`
+    valida `profile.toml` y las tablas antes de conservarlos tras una extracción cancelada.
+  - Una sola instancia (`Local\Flamingo64-Launcher`): la segunda restaura y enfoca la
+    primera. `SetThreadExecutionState` evita suspender durante `--prepare`.
+  - `ProcessRunner` usa UTF-8 y `taskkill /PID /T /F` al cancelar, agotar el tiempo o cerrar
+    el launcher. `LaunchGame` conserva el código de salida, muestra el último `Error:` del
+    log con una pista y evita la carrera de arranque/muerte. Al cerrar con el juego abierto
+    ofrece minimizar para no dejar el tubo de salida sin lector.
+  - Pruebas en verde: `test-direct-env.ps1`, `test-extra-config.ps1`,
+    `test-profile-stamp.ps1`, `test-payload-preserve.ps1` y `test-profile-check.ps1`
+    (parser, memoria, sonda física y roundtrip de `launcher.ini`).
+  - Build v1.0.9: 68.681.216 bytes, SHA-256
+    `FD7E954F755A56B574BC45A26726B5B20DEBAF927B2F839ACB8CD9DF5D3CCB6F`,
+    versión `1.0.9.0`. El aviso de «preparado» ya no dice que DLSS no invalida la
+    preparación: el sello incluye resolución, texturas, perfil y copia del juego.
+    La pista de 30 fps dice «objetivo», no «estable», y el último error del log
+    reconoce las líneas `ERROR` del runtime además de `Error:` y `panicked`.
+  - Extracción limpia en `artifacts/extract-v109-final`: 31 archivos de payload
+    (30 + `.payload`), 141.739.222 bytes, marcador `2`, `victory.exe`
+    `60DC3819CC508102C46570D575651ED4014CAAF4E90509FE15989120CB3D3EB0`,
+    `Foxhound.exe` `67F7BD86701A588FD7DF55D333B9CB48776DAD85FB20CBC9618BA40C435E291A`
+    y perfil `921A8B44C1199099853BA724A25E4D96983AC4C412DD47C924D0FDDA708550BA`.
+  - Demo: `artifacts/release-v109/release-demo.png` con el pie `v1.0.9`.
 
 ### Siguiente
-0. Si consigues el perfil 0.8.3.5, cárgalo en **Perfil → Elegir otros archivos** antes de
+0. Publicar v1.0.9 solo después de revisar el diff completo: crear el tag `v1.0.9`, compilar,
+   subir el asset, descargarlo de GitHub y comprobar tamaño, SHA-256, versión `1.0.9.0` y
+   arranque en modo demo.
+1. Si consigues el perfil 0.8.3.5, cárgalo en **Perfil → Elegir otros archivos** antes de
    medir: corrige el tamaño del HUD y añade la lista de pipelines. Sin él, el mundo es 1:1
    pero el HUD se ve algo más grande. El procedimiento completo (page file gestionado,
    reserva 4 GB y 60 fps) está en `docs/VALIDACION.md`.
-1. En la máquina objetivo (RTX 5070), ejecutar el flujo real: `--prepare`, primer arranque
+2. En la máquina objetivo (RTX 5070), ejecutar el flujo real: `--prepare`, primer arranque
    con el page file gestionado y medir con el contador de FPS. No debe aparecer ningún
    aviso de 52 GB ni pedir 40 GB. Después, solo si aparece `Failed to allocate`, repetir
    con 4 GB + ventanas por tiles + `VICTORY_MEMORY_MAP=1`, anotar el pico de commit de las
    7 categorías y comparar. Si sigue fallando, volver al page file gestionado y enviar el
    informe; no volver a 40 GB.
-2. Medir Series X · 30 (1440p), Series X · 60+ (1440p sin límite) y Series S · 30 (1080p) en
+3. Medir Series X · 30 (1440p), Series X · 60+ (1440p sin límite) y Series S · 30 (1080p) en
    una zona con tráfico y vegetación. Documentar mediana y mínimo, no impresiones.
-3. Si Series X · 30 baja de 30 de forma sostenida, dejar Series S 1080p como preset
+4. Si Series X · 30 baja de 30 de forma sostenida, dejar Series S 1080p como preset
    recomendado y anotar la cifra real. Si Series X · 60+ se acerca a 40-50, ese es el techo.
-4. Opcional: probar `priority=above` y `water=nopatches` como experimentos separados, siempre
+5. Opcional: probar `priority=above` y `water=nopatches` como experimentos separados, siempre
    midiendo; `water=nopatches` cambia el agua y rompe la paridad visual.
 
 ## Comandos
@@ -148,9 +194,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 Start-Process .\dist\Flamingo64.exe -ArgumentList '--demo --screenshot="C:\ruta\home.png" --page=home' -Wait
 
 # Prueba de extracción en carpeta limpia (sin tocar %LOCALAPPDATA%)
-$env:FLAMINGO64_HOME = "C:\ruta\test-extract"
+# No uses $HOME: es una variable reservada de PowerShell y la extracción
+# acabaría en C:\Users\<usuario>.
+$testHome = "C:\ruta\test-extract"
+$env:FLAMINGO64_HOME = $testHome
 $env:TMP = "C:\ruta\tmp"; $env:TEMP = "C:\ruta\tmp"
 Start-Process .\dist\Flamingo64.exe
+
+# Las cinco pruebas de artefacto
+Get-ChildItem .\artifacts\test-*.ps1 | ForEach-Object {
+  powershell -NoProfile -ExecutionPolicy Bypass -File $_.FullName
+}
 ```
 
 ## Decisiones
@@ -178,15 +232,22 @@ Start-Process .\dist\Flamingo64.exe
 - El payload se extrae en `%LOCALAPPDATA%\Flamingo64` (override: `FLAMINGO64_HOME`).
 - La v1.0.5 compiló `victory.exe` con `--profile dist` (LTO fat y `codegen-units=1`) y
   `target-cpu=znver5`. El perfil `release` normal no lleva LTO; usarlo dejaba rendimiento
-  sobre la mesa. Las v1.0.7 y v1.0.8 reutilizan ese mismo binario. Exige AVX-512 (el 9800X3D
-  lo tiene).
+  sobre la mesa. Las v1.0.7, v1.0.8 y v1.0.9 reutilizan ese mismo binario. Exige AVX-512
+  (el 9800X3D lo tiene).
 - Los tres cambios de E/S del archivo físico (preasignación, sin compresión, no indexado y
   prefetch de hasta 1 MiB) están documentados en `docs/PARCHE-VICTORY.md`, porque el fuente
   de Foxhound vive fuera del repo.
+- Contraste con el fork privado `DrFarra/VIctory-private` (commit `86f0147`, 2026-12-03), que
+  se probó en el mismo 9800X3D + RTX 5070 + 16 GB: usa page file **gestionado por Windows**
+  (44 GB asignados, límite de commit 58,5 GiB) y no lo cambia; su `bcpack-tables.bin` es
+  idéntico al incluido aquí (SHA-256 `1F1D4760…01C36B`). Su modo por defecto es Series S
+  porque esa build aún mide ~16 fps en Series X y no es jugable; no se copia ese defecto:
+  Flamingo64 mantiene Series X 1440p 30 como preset por defecto y Series S como reserva.
 
 ## Evidencia de verificación
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
-- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.8.
+- Release actual (publicada): https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.8.
+- v1.0.9: pendiente de publicar (código y artefactos verificados).
 - Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.7.
 - Release v1.0.6: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.6.
 - Release v1.0.5: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.5.
@@ -195,7 +256,8 @@ Start-Process .\dist\Flamingo64.exe
 - Release v1.0.2: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.2.
 - Release v1.0.1: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.1.
 - Release v1.0.0: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
-- `dist/Flamingo64.exe`: 68.663.296 bytes con payload embebido, versión 1.0.8.0.
+- `dist/Flamingo64.exe`: 68.681.216 bytes con payload embebido, versión 1.0.9.0,
+  SHA-256 `FD7E954F755A56B574BC45A26726B5B20DEBAF927B2F839ACB8CD9DF5D3CCB6F`.
 - **v1.0.5**: asset de 68.644.352 bytes, SHA-256
   `2AB9036EFF69AC3F05630217970883773A2A9F79E895855499C5329A94AAB6DE`, descargado de
   GitHub con el mismo tamaño, versión 1.0.5.0 y hash; arranca en modo demo
@@ -216,6 +278,12 @@ Start-Process .\dist\Flamingo64.exe
 - Launcher **v1.0.8**: extracción limpia en `artifacts/extract-v108-final`: 31 archivos
   (30 + marcador), 141.739.222 bytes, `.payload` = 2, mismos hashes que v1.0.7
   (`victory.exe` `60DC3819…3D3EB0`).
+- Launcher **v1.0.9**: extracción limpia en `artifacts/extract-v109-final`: 31 archivos
+  (30 + marcador), 141.739.222 bytes, `.payload` = 2, `victory.exe`
+  `60DC3819CC508102C46570D575651ED4014CAAF4E90509FE15989120CB3D3EB0`; demo en
+  `artifacts/release-v109/release-demo.png`. Las cinco pruebas de artefacto en verde
+  (`test-direct-env`, `test-extra-config`, `test-profile-stamp`, `test-payload-preserve`,
+  `test-profile-check`).
 - Launcher **v1.0.7**: extracción limpia en `artifacts/extract-v107-release`: 31 archivos
   (30 + marcador), 141.739.222 bytes, `.payload` = 2, `victory.exe` `60DC3819…3D3EB0`,
   `Foxhound.exe` `67F7BD86…E291A` y perfil `921A8B44…550BA`.

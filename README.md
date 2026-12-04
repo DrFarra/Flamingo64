@@ -20,7 +20,7 @@ runtime incluido, configura la memoria, prepara los shaders y lanza GTA VI.
 | GPU | NVIDIA RTX 5070 12 GB |
 | RAM | **16 GB** |
 | Sistema | Windows 11 x64 |
-| Almacenamiento | SSD con el juego + 10 GB libres (Crucial BX500 SATA en el PC objetivo) |
+| Almacenamiento | SSD con el juego + 16 GB libres (Crucial BX500 SATA en el PC objetivo) |
 | Page file | **Gestionado por Windows** (sin tamaño fijo, sin 40 GB); 4 GB + tiles solo como reserva |
 
 El launcher está pensado para **16 GB**, no para 32. Foxhound retiene entre 22 y 27 GB y una
@@ -47,12 +47,17 @@ NTFS, lo excluye del indexador y agrupa las lecturas en bloques de hasta 1 MiB
 (`docs/MEMORIA.md`). La v1.0.6 corrigió que los switches de memoria no llegaban a
 `victory.exe` y que el modo 4 GB podía arrancar sin tiles. La v1.0.7 quita la Fase A de
 40 GB y el aviso de 52 GB. La v1.0.8 fija el perfil incluido frente a perfiles viejos
-instalados, detecta cambios de perfil o tablas y avisa si a la caché le faltan 10 GB.
+instalados, detecta cambios de perfil o tablas y avisa si a la caché le faltan 16 GB.
+La v1.0.9 comprueba el perfil contra el ejecutable real antes de preparar (salida 1440p,
+DLSS y límite de FPS), propone Series S 1080p si falta algún grupo, verifica que el archivo
+físico se pueda escribir tanto en el arranque directo como en `--prepare` y evita que dos
+instancias del launcher se pisen. Si el juego termina con un código de error, muestra el
+último error del registro en lugar de cerrarse sin explicación.
 
 ## Descarga y uso
 
 1. Entra en [Releases](https://github.com/DrFarra/Flamingo64/releases/latest) y descarga
-   `Flamingo64.exe` (**v1.0.8** o posterior). La v1.0.7 y la v1.0.8 usan un `victory.exe`
+   `Flamingo64.exe` (**v1.0.9** o posterior). La v1.0.7, v1.0.8 y v1.0.9 usan un `victory.exe`
    compilado para Zen 5 (AVX-512); si cambias de CPU, usa la v1.0.4, que es genérica.
 2. Ejecútalo. Al no estar firmado, Windows puede mostrar SmartScreen:
    **Más información → Ejecutar de todas formas**.
@@ -160,9 +165,9 @@ le das permiso, el page file de Windows.
   si Windows lo tiene desactivado, el launcher ofrece activarlo. Foxhound recomienda 32 GB;
   con 16 GB puede haber paginación, pero ya no hace falta reservar 40 GB. El launcher avisa
   si el page file está en un HDD.
-- **Espacio:** el juego más unos 10 GB libres para la caché y el archivo de páginas físicas
-  (el archivo físico pide hasta ~6 GB y la preparación varios GB más). Si la unidad de la
-  caché no llega, el launcher avisa antes de preparar y ofrece elegir otra carpeta. No se
+- **Espacio:** el juego más unos 16 GB libres para la caché y el archivo de páginas físicas
+  (Foxhound documenta ~10 GB de caché; el archivo físico pide hasta ~6 GB). Si la unidad de
+  la caché no llega, el launcher avisa antes de preparar y ofrece elegir otra carpeta. No se
   reservan 40 GB de page file.
 - **Windows 10:** el launcher incluye `D3D12Core.dll`; en Windows 11 se usa el runtime del
   sistema.
@@ -170,12 +175,15 @@ le das permiso, el page file de Windows.
 ## Primer arranque
 
 1. El launcher comprueba Windows, CPU, GPU, RAM, page file y espacio.
-2. Extrae Foxhound, Streamline, el perfil y las tablas.
+2. Extrae Foxhound, Streamline, el perfil y las tablas de forma atómica (un archivo a medias
+   de una extracción cancelada se reemplaza).
 3. Escribe `launcher.ini` con el preset nativo.
-4. Solo si el page file está desactivado o es demasiado pequeño, ofrece dejarlo gestionado
+4. Comprueba el perfil contra el `game_scarlett_master.exe` real y avisa si el preset no
+   puede aplicarse; si falta soporte de 1440p, DLSS o límite de FPS, ofrece Series S 1080p.
+5. Solo si el page file está desactivado o es demasiado pequeño, ofrece dejarlo gestionado
    por Windows y pide reiniciar.
-5. Ejecuta `Foxhound.exe --prepare` para traducir shaders y compilar pipelines.
-6. Lanza `victory.exe run "<juego>" --console series-x --execute` directamente, sin la
+6. Ejecuta `Foxhound.exe --prepare` para traducir shaders y compilar pipelines.
+7. Lanza `victory.exe run "<juego>" --console series-x --execute` directamente, sin la
    ventana de 52 GB de Foxhound.
 
 La traducción de shaders es la parte lenta: unos **26.700 shaders** la primera vez. No es un
@@ -193,11 +201,13 @@ cierre ni un congelamiento; el launcher muestra el progreso y el registro.
 | Primer arranque muy lento | Shaders sin traducir | Espera; solo pasa la primera vez. |
 | DLSS no aparece | Streamline no instalado | Reinstala componentes; el preset nativo no lo necesita. |
 | El juego no arranca | Falta la carpeta o la build no es 1.0.2.1 | Revisa **Juego** y **Registro**. |
+| "El perfil no puede aplicar todo el preset" | Perfil de otra copia o sin grupos 1440p/DLSS/30 fps | Acepta **Series S 1080p** o carga el perfil 0.8.3.5 en **Perfil**. |
+| "Flamingo64 ya está abierto" | Dos instancias del launcher | Usa la ventana que ya está abierta; la segunda se cierra sola. |
 
 Si algo falla, abre **Registro → Guardar informe**. Crea un ZIP en el escritorio con el
 diagnóstico del equipo, los ajustes y los últimos registros de Foxhound; adjúntalo al reporte.
-La prueba pendiente en la RTX 5070 (page file gestionado, 4 GB + tiles y 60 fps) está
-detallada en [`docs/VALIDACION.md`](docs/VALIDACION.md).
+La prueba pendiente en la RTX 5070 (page file gestionado, primer `--prepare`, Series X 1440p
+30, Series S 1080p y consumo real) está detallada en [`docs/VALIDACION.md`](docs/VALIDACION.md).
 
 El registro completo está en `%LOCALAPPDATA%\Flamingo64\logs\`.
 

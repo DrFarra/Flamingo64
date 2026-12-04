@@ -507,7 +507,7 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <TextBlock Text="v1.0.8  ·  por DrFarra" Style="{StaticResource Tiny}" Margin="2,10,0,0"/>
+        <TextBlock Text="v1.0.9  ·  por DrFarra" Style="{StaticResource Tiny}" Margin="2,10,0,0"/>
       </StackPanel>
     </Grid>
   </Border>
@@ -717,7 +717,7 @@
                 </Border>
                 <StackPanel Grid.Column="1" Margin="14,0,16,0" VerticalAlignment="Center">
                   <TextBlock Text="Primer arranque" Style="{StaticResource H3}"/>
-                  <TextBlock x:Name="FirstRunText" Text="El juego traduce unos 26.700 shaders la primera vez. Puede tardar entre 10 y 40 minutos; los siguientes arranques son rápidos." Style="{StaticResource Small}" Margin="0,2,0,0"/>
+                  <TextBlock x:Name="FirstRunText" Text="El juego traduce unos 26.700 shaders la primera vez. Puede tardar entre 10 y 40 minutos; los siguientes arranques son rápidos." Style="{StaticResource Small}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
                 <Button x:Name="PrepareShadersButton" Grid.Column="2" Content="Preparar shaders" Style="{StaticResource SecondaryButton}" VerticalAlignment="Center"/>
               </Grid>
@@ -1187,7 +1187,7 @@
                   <RadioButton x:Name="Fps60" GroupName="Fps" Style="{StaticResource PillRadio}" Content="60 fps"/>
                   <RadioButton x:Name="FpsNone" GroupName="Fps" Style="{StaticResource PillRadio}" Content="Sin límite"/>
                 </WrapPanel>
-                <TextBlock Text="Foxhound 0.8.3.5 cuesta ~26 ms por frame: 30 fps es el modo estable; 60 solo en escenas ligeras." Style="{StaticResource Tiny}" Margin="0,-2,0,6" TextWrapping="Wrap"/>
+                <TextBlock Text="Foxhound 0.8.3.5 cuesta ~26 ms por frame: 30 fps es el objetivo; si baja de forma sostenida, usa Series S. 60 solo en escenas ligeras." Style="{StaticResource Tiny}" Margin="0,-2,0,6" TextWrapping="Wrap"/>
                 <TextBlock Text="TEXTURAS" Style="{StaticResource Label}" Margin="0,8,0,6"/>
                 <WrapPanel>
                   <RadioButton x:Name="TexAuto" GroupName="Tex" Style="{StaticResource PillRadio}" Content="Auto"/>

@@ -150,7 +150,12 @@ namespace Flamingo64
             {
                 // El perfil decide cómo se traducen los shaders y el paquete puede traer
                 // otro victory.exe: si cambia cualquiera de los dos, hay que preparar otra vez.
+                // También cambian la caché el juego elegido y la resolución: una caché
+                // preparada con otra copia o para 1080 no sirve para 1440.
                 return "rt=off;water=light;ambient=0.8;tex=" + Textures +
+                    ";res=" + Resolution +
+                    ";game=" + Components.GameIdentity(GameDir) +
+                    ";victory=" + Components.VictoryIdentity +
                     ";sources=" + Components.ShaderSourcesHash + ";payload=" + Payload.Version;
             }
         }
@@ -279,6 +284,7 @@ namespace Flamingo64
         public double PageFileMaxGb;
         public double PageFileFreeGb;
         public double PageFileDriveGb;
+        public double PageFileCapGb;
         public string PageFileText = "Sin datos";
         public bool PageFileAutomatic;
         public bool PageFileOnSsd;
@@ -288,7 +294,26 @@ namespace Flamingo64
         // espacio libre. No hace falta fijar 40 GB: el archivo crece solo si el
         // juego lo pide, y las páginas físicas en archivo reducen ese uso.
         public double CommitReachGb;
-        public bool MemoryReady { get { return CommitReachGb >= 24.0 || (PageFileSmall && CommitGb >= 19.5); } }
+        // La caché de shaders y el archivo físico de victory viven en el mismo
+        // volumen que el page file por defecto: ese espacio no puede usarlo Windows
+        // para crecer. Se descuenta al comprobar la memoria.
+        public double CommitReachWith(double diskCostGb)
+        {
+            double ram = RamGb > 0 ? RamGb : 16.0;
+            double free = Math.Max(0.0, PageFileFreeGb - 8.0 - Math.Max(0.0, diskCostGb));
+            if (PageFileAutomatic)
+            {
+                double cap = PageFileCapGb > 0 ? PageFileCapGb : Math.Max(3.0 * ram, 4.0);
+                return ram + Math.Min(PageFileGb + free, cap);
+            }
+            if (PageFileMaxGb > 0)
+            {
+                double grow = PageFileMaxGb > PageFileGb ? Math.Min(PageFileMaxGb, PageFileGb + free) : PageFileGb;
+                return ram + grow;
+            }
+            return ram + PageFileGb;
+        }
+        public bool MemoryReady { get { return CommitReachWith(0) >= 48.0; } }
         public bool PageFileSmall { get { return PageFileGb > 0 && PageFileGb <= 6.0; } }
         public bool PageFileSmallOk { get { return PageFileSmall && CommitGb >= 19.5; } }
         public string GameDrive = "C:";
@@ -467,6 +492,22 @@ namespace Flamingo64
             catch (Exception e) { Log.Warn("GPU: " + e.Message); }
         }
 
+        // "C:", "C:\" y "c:\\" son la misma unidad; "?:\" (lo que guarda Windows
+        // cuando gestiona el page file) no es una unidad válida.
+        static string NormalizeRoot(string root)
+        {
+            if (string.IsNullOrEmpty(root) || root.Length < 2) return null;
+            char letter = char.ToUpperInvariant(root[0]);
+            if (letter < 'A' || letter > 'Z' || root[1] != ':') return null;
+            try
+            {
+                string normalized = letter + ":\\";
+                if (!Directory.Exists(normalized)) return null;
+                return normalized;
+            }
+            catch { return null; }
+        }
+
         void ReadPageFile()
         {
             try
@@ -504,11 +545,15 @@ namespace Flamingo64
                 catch { }
                 PageFileGb = allocated;
                 PageFileMaxGb = max;
-                if (!string.IsNullOrEmpty(where))
+                string root = NormalizeRoot(where);
+                // Con el page file gestionado Windows guarda "?:\pagefile.sys" en el
+                // registro: no es una unidad y DriveInfo falla. El archivo está en el
+                // volumen del sistema, que es el que puede crecer.
+                if (root == null) root = NormalizeRoot(Environment.SystemDirectory);
+                if (root != null)
                 {
-                    try { PageFileDrive = Path.GetPathRoot(where); } catch { }
-                    if (!string.IsNullOrEmpty(PageFileDrive))
-                        PageFileOnSsd = PageFile.MediaTypeOfDrive(PageFileDrive) == 4;
+                    PageFileDrive = root;
+                    PageFileOnSsd = PageFile.MediaTypeOfDrive(root) == 4;
                 }
 
                 try
@@ -540,11 +585,13 @@ namespace Flamingo64
                 // puede crecer hasta ahí (y hasta 3x la RAM o un octavo del disco).
                 try
                 {
-                    if (string.IsNullOrEmpty(PageFileDrive))
-                        PageFileDrive = Path.GetPathRoot(Environment.SystemDirectory);
-                    if (!string.IsNullOrEmpty(PageFileDrive))
+                    string driveRoot = NormalizeRoot(PageFileDrive);
+                    if (driveRoot == null) driveRoot = NormalizeRoot(Environment.SystemDirectory);
+                    if (driveRoot == null) driveRoot = NormalizeRoot(Path.GetPathRoot(Paths.Home));
+                    if (driveRoot != null)
                     {
-                        DriveInfo d = new DriveInfo(PageFileDrive);
+                        PageFileDrive = driveRoot;
+                        DriveInfo d = new DriveInfo(driveRoot);
                         PageFileFreeGb = d.AvailableFreeSpace / 1073741824.0;
                         PageFileDriveGb = d.TotalSize / 1073741824.0;
                     }
@@ -554,10 +601,19 @@ namespace Flamingo64
                 double ram = RamGb > 0 ? RamGb : 16.0;
                 if (PageFileAutomatic)
                 {
-                    double cap = PageFileDriveGb > 0 ? Math.Min(Math.Max(3.0 * ram, 4.0), PageFileDriveGb / 8.0) : Math.Max(3.0 * ram, 4.0);
-                    CommitReachGb = ram + Math.Min(PageFileGb + PageFileFreeGb, cap);
+                    PageFileCapGb = PageFileDriveGb > 0 ? Math.Min(Math.Max(3.0 * ram, 4.0), PageFileDriveGb / 8.0) : Math.Max(3.0 * ram, 4.0);
+                    // Foxhound reserva 8 GiB del disco antes de contar lo que el page
+                    // file puede crecer (residency.rs). Sin ese margen, el juego llena
+                    // el volumen y el archivo no puede ampliarse.
+                    double free = Math.Max(0.0, PageFileFreeGb - 8.0);
+                    CommitReachGb = ram + Math.Min(PageFileGb + free, PageFileCapGb);
                 }
-                else if (PageFileMaxGb > 0) CommitReachGb = ram + PageFileMaxGb;
+                else if (PageFileMaxGb > 0)
+                {
+                    double free = Math.Max(0.0, PageFileFreeGb - 8.0);
+                    double grow = PageFileMaxGb > PageFileGb ? Math.Min(PageFileMaxGb, PageFileGb + free) : PageFileGb;
+                    CommitReachGb = ram + grow;
+                }
                 else CommitReachGb = ram + PageFileGb;
 
                 Log.Info("Page file: " + PageFileText + " · alcance " + CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB");
@@ -627,7 +683,7 @@ namespace Flamingo64
         public string Version = "";
         public string DeviceFamily = "";
 
-        public bool Valid { get { return ExeOk && ConfigOk && RpfOk; } }
+        public bool Valid { get { return ExeOk && ConfigOk && RpfOk && SizeOk; } }
 
         public static GameInfo Inspect(string dir)
         {
@@ -735,7 +791,11 @@ namespace Flamingo64
                     if ((visited % 200) == 0 && progress != null) progress.Report("Revisando " + dir);
                     try
                     {
-                        if (File.Exists(Path.Combine(dir, "game_scarlett_master.exe"))) return dir;
+                        if (File.Exists(Path.Combine(dir, "game_scarlett_master.exe")))
+                        {
+                            GameInfo g = Inspect(dir);
+                            if (g.Valid) return g.Dir;
+                        }
                     }
                     catch { }
                     int d0;
@@ -925,6 +985,28 @@ namespace Flamingo64
             File.WriteAllText(Paths.PayloadMarker, Version, new UTF8Encoding(false));
         }
 
+        static bool KeepExisting(string target)
+        {
+            try
+            {
+                if (!File.Exists(target) || new FileInfo(target).Length == 0) return false;
+                if (string.Equals(target, Paths.ProfileToml, StringComparison.OrdinalIgnoreCase))
+                {
+                    Components.ValidateProfile(target);
+                    return true;
+                }
+                if (string.Equals(target, Paths.BcpackTables, StringComparison.OrdinalIgnoreCase))
+                {
+                    Components.ValidateTables(target);
+                    return true;
+                }
+                if (string.Equals(target, Paths.PipelinesBin, StringComparison.OrdinalIgnoreCase))
+                    return new FileInfo(target).Length > 0;
+            }
+            catch { }
+            return false;
+        }
+
         static void ExtractStream(Stream stream, IProgress<PayloadProgress> progress, CancellationToken ct)
         {
             using (ZipArchive zip = new ZipArchive(stream, ZipArchiveMode.Read, true))
@@ -942,34 +1024,47 @@ namespace Flamingo64
                     if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Ruta no segura en el paquete: " + entry.FullName);
                     // Un perfil instalado a mano (por ejemplo el 0.8.3.5) manda: al
-                    // reparar componentes no se pisa. En una instalación nueva los
-                    // archivos no existen y se extrae el perfil incluido.
-                    if (File.Exists(target) && new FileInfo(target).Length > 0 &&
-                        (string.Equals(target, Paths.ProfileToml, StringComparison.OrdinalIgnoreCase) ||
-                         string.Equals(target, Paths.BcpackTables, StringComparison.OrdinalIgnoreCase) ||
-                         string.Equals(target, Paths.PipelinesBin, StringComparison.OrdinalIgnoreCase)))
-                        continue;
+                    // reparar componentes no se pisa. Solo se conserva si es válido:
+                    // un archivo a medias de una extracción cancelada se reemplaza por
+                    // el del paquete.
+                    if (KeepExisting(target)) continue;
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    using (Stream input = entry.Open())
-                    using (FileStream output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None))
+                    string tmp = target + ".flamingo-tmp";
+                    try
                     {
-                        byte[] buffer = new byte[131072];
-                        int read;
-                        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                        using (Stream input = entry.Open())
+                        using (FileStream output = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
                         {
-                            ct.ThrowIfCancellationRequested();
-                            output.Write(buffer, 0, read);
-                            written += read;
-                            if (progress != null && total > 0 && (written % (1024 * 1024)) < 131072)
+                            byte[] buffer = new byte[131072];
+                            int read;
+                            while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
                             {
-                                PayloadProgress p = new PayloadProgress();
-                                p.Written = written;
-                                p.Total = total;
-                                p.Percent = (int)Math.Min(100, written * 100 / total);
-                                p.Current = entry.FullName;
-                                progress.Report(p);
+                                ct.ThrowIfCancellationRequested();
+                                output.Write(buffer, 0, read);
+                                written += read;
+                                if (progress != null && total > 0 && (written % (1024 * 1024)) < 131072)
+                                {
+                                    PayloadProgress p = new PayloadProgress();
+                                    p.Written = written;
+                                    p.Total = total;
+                                    p.Percent = (int)Math.Min(100, written * 100 / total);
+                                    p.Current = entry.FullName;
+                                    progress.Report(p);
+                                }
                             }
                         }
+                        // El archivo temporal está completo: se publica de una vez.
+                        if (File.Exists(target))
+                        {
+                            try { File.Replace(tmp, target, null); }
+                            catch { File.Copy(tmp, target, true); File.Delete(tmp); }
+                        }
+                        else File.Move(tmp, target);
+                    }
+                    catch
+                    {
+                        try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                        throw;
                     }
                 }
                 if (progress != null)
@@ -1009,6 +1104,67 @@ namespace Flamingo64
             catch { return "unreadable"; }
         }
 
+        static string ShortHash(string text)
+        {
+            using (SHA256 sha = SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text ?? ""))).Replace("-", "").Substring(0, 16);
+        }
+
+        // Lo que identifica a la copia del juego para la caché de shaders: su
+        // carpeta, el ejecutable y los .rpf. Cambiar de copia (aunque sea al mismo
+        // disco) invalida la preparación. Solo se leen tamaños y fechas.
+        public static string GameIdentity(string dir)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(dir)) return "none";
+                string full = Path.GetFullPath(dir);
+                string exe = Path.Combine(full, "game_scarlett_master.exe");
+                if (!File.Exists(exe))
+                {
+                    string best = null;
+                    long bestLen = 0;
+                    foreach (string f in Directory.GetFiles(full, "*.exe", SearchOption.TopDirectoryOnly))
+                    {
+                        long len = new FileInfo(f).Length;
+                        if (len > bestLen && len > 10L * 1024 * 1024) { best = f; bestLen = len; }
+                    }
+                    exe = best;
+                }
+                long exeLen = 0, exeTicks = 0;
+                if (!string.IsNullOrEmpty(exe) && File.Exists(exe))
+                {
+                    FileInfo fi = new FileInfo(exe);
+                    exeLen = fi.Length;
+                    exeTicks = fi.LastWriteTimeUtc.Ticks;
+                }
+                int count = 0;
+                long total = 0, newest = 0;
+                foreach (FileInfo f in new DirectoryInfo(full).GetFiles("*.rpf", SearchOption.TopDirectoryOnly))
+                {
+                    count++;
+                    total += f.Length;
+                    if (f.LastWriteTimeUtc.Ticks > newest) newest = f.LastWriteTimeUtc.Ticks;
+                }
+                return ShortHash(full.ToLowerInvariant() + "|" + exeLen + "|" + exeTicks + "|" + count + "|" + total + "|" + newest);
+            }
+            catch { return "unreadable"; }
+        }
+
+        public static string VictoryIdentity
+        {
+            get
+            {
+                try
+                {
+                    if (!File.Exists(Paths.VictoryExe)) return "missing";
+                    FileInfo f = new FileInfo(Paths.VictoryExe);
+                    return ShortHash("victory|" + f.Length + "|" + f.LastWriteTimeUtc.Ticks);
+                }
+                catch { return "unreadable"; }
+            }
+        }
+
         // Lo que decide cómo se preparan los shaders: el perfil, su tabla de BCPack
         // y la lista de pipelines. Cualquiera de los tres puede cambiarlos.
         public static string ShaderSourcesHash
@@ -1039,6 +1195,124 @@ namespace Flamingo64
             }
         }
         public static bool D3D12Ready { get { return File.Exists(Path.Combine(Paths.D3D12, "D3D12Core.dll")); } }
+
+        // Respuesta de `victory.exe title-profile status "<exe>"`: el mismo formato
+        // que imprime Foxhound 0.8.3.5 (PROFILE loaded/not-loaded/refused).
+        public class ProfileCheck
+        {
+            public string State = "error";
+            public string Line = "";
+            public string Why = "";
+            public string Tables = "";
+            public string Bcpack = "";
+            public bool ExeDiffers;
+            public bool Crashed;
+            public int ExitCode = -1;
+            public readonly HashSet<string> Groups = new HashSet<string>(StringComparer.Ordinal);
+
+            public bool Avx512Missing { get { return ExitCode == unchecked((int)0xC000001D); } }
+            public bool Loaded { get { return State == "loaded"; } }
+            public bool TablesOk { get { return Tables == "ok"; } }
+            // pipelines.bin es opcional: sin él se preparan menos pipelines, pero
+            // el perfil sigue siendo utilizable.
+            public bool TablesUsable { get { return TablesOk || Tables == "missing:pipelines"; } }
+            // Un perfil de otra copia del .exe carga sin sus grupos de parches.
+            public bool Has(string group) { return Loaded && !ExeDiffers && Groups.Contains(group); }
+
+            public static ProfileCheck Parse(string answer)
+            {
+                ProfileCheck c = new ProfileCheck();
+                c.Line = (answer ?? "").Trim();
+                if (!c.Line.StartsWith("PROFILE ", StringComparison.Ordinal))
+                {
+                    c.Why = c.Line.Length > 0 ? c.Line : "victory.exe no dio respuesta.";
+                    return c;
+                }
+                string[] parts = c.Line.Substring(8).Split(new string[] { " | " }, StringSplitOptions.None);
+                string head = parts[0].Trim();
+                int space = head.IndexOf(' ');
+                c.State = space < 0 ? head : head.Substring(0, space);
+                string rest = space < 0 ? "" : head.Substring(space + 1).Trim();
+                if (c.State == "refused") c.Why = rest;
+                for (int i = 1; i < parts.Length; i++)
+                {
+                    int eq = parts[i].IndexOf('=');
+                    if (eq <= 0) continue;
+                    string key = parts[i].Substring(0, eq).Trim();
+                    string val = parts[i].Substring(eq + 1).Trim();
+                    if (key == "groups")
+                    {
+                        foreach (string g in val.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                            c.Groups.Add(g.Trim());
+                    }
+                    else if (key == "tables") c.Tables = val;
+                    else if (key == "bcpack") c.Bcpack = val;
+                    else if (key == "exe") c.ExeDiffers = val == "differs";
+                }
+                return c;
+            }
+        }
+
+        public static ProfileCheck CheckProfile(LauncherSettings s, GameInfo game, SysInfo sys)
+        {
+            ProfileCheck c = new ProfileCheck();
+            if (game == null || !game.ExeOk || string.IsNullOrEmpty(game.Exe))
+            {
+                c.Why = "No hay un ejecutable del juego para comprobar el perfil.";
+                return c;
+            }
+            if (!File.Exists(Paths.VictoryExe))
+            {
+                c.Why = "Falta victory.exe.";
+                return c;
+            }
+            Dictionary<string, string> env = FoxhoundConfig.Environment(s, game, sys);
+            List<string> lines = new List<string>();
+            int code = -1;
+            try
+            {
+                code = ProcessRunner.Run(Paths.VictoryExe,
+                    "title-profile status \"" + game.Exe + "\"", Paths.Foxhound, env,
+                    delegate(string line)
+                    {
+                        if (line == null) return;
+                        lock (lines) lines.Add(line);
+                    }, 30000);
+            }
+            catch (Exception e)
+            {
+                c.Why = e.Message;
+                return c;
+            }
+            c.ExitCode = code;
+            string text = null;
+            lock (lines)
+            {
+                foreach (string line in lines)
+                {
+                    string t = line.Trim();
+                    if (t.StartsWith("PROFILE ", StringComparison.Ordinal)) { text = t; break; }
+                }
+            }
+            if (text == null)
+            {
+                c.Crashed = true;
+                c.Why = code == -1
+                    ? "victory.exe no respondió en 30 s."
+                    : "victory.exe terminó con código " + code + " sin dar el estado del perfil.";
+                return c;
+            }
+            ProfileCheck parsed = ProfileCheck.Parse(text);
+            parsed.ExitCode = code;
+            return parsed;
+        }
+
+        // Evita repetir la sonda si nada de lo que decide el perfil ha cambiado.
+        public static string ProfileCheckStamp(LauncherSettings s, GameInfo game)
+        {
+            string dir = game != null && !string.IsNullOrEmpty(game.Dir) ? game.Dir : s.GameDir;
+            return s.Resolution + "|" + s.Dlss + "|" + s.Fps + "|" + GameIdentity(dir) + "|" + ShaderSourcesHash + "|" + VictoryIdentity;
+        }
 
         public static string FoxhoundVersion
         {
@@ -1241,8 +1515,24 @@ namespace Flamingo64
                 if (OwnedExtra.Contains(name)) continue;
                 extra.Add(line);
             }
-            extra.Add("VICTORY_FILE_PHYSICAL=1");
-            extra.Add("VICTORY_FILE_PHYSICAL_DIR=" + Path.Combine(s.EffectiveCacheDir, "physical"));
+            // --prepare pasa por Foxhound.exe, que rehace el entorno de victory
+            // desde "extra": el archivo físico debe decidirse aquí igual que en
+            // Environment(), o el launcher diría "desactivado" y la preparación
+            // seguiría intentando usarlo.
+            string physical = Path.Combine(s.EffectiveCacheDir, "physical");
+            string physicalWhy = "";
+            if (EnsurePhysicalDir(physical, out physicalWhy))
+            {
+                extra.Add("VICTORY_FILE_PHYSICAL=1");
+                extra.Add("VICTORY_FILE_PHYSICAL_DIR=" + physical);
+                PhysicalFileStatus = physical;
+            }
+            else
+            {
+                extra.Add("VICTORY_FILE_PHYSICAL=0");
+                PhysicalFileStatus = "off: " + physicalWhy;
+                Log.Warn("Archivo físico de victory desactivado al preparar: " + physicalWhy);
+            }
             if (ramGb > 0 && ramGb <= 32.0) extra.Add("VICTORY_RESIDENCY_LIMITED=1");
             if (s.MemoryTiled) extra.Add("VICTORY_WINDOWS_TILED=1");
             extra.Add("VICTORY_MEMORY_MAP=" + (s.MemoryMap ? "1" : "0"));
@@ -1275,9 +1565,14 @@ namespace Flamingo64
         };
 
         static readonly string[] OwnedExtra = {
-            "VICTORY_FILE_PHYSICAL", "VICTORY_FILE_PHYSICAL_DIR",
-            "VICTORY_RESIDENCY_LIMITED", "VICTORY_WINDOWS_TILED", "VICTORY_MEMORY_MAP",
-            "VICTORY_TITLE_PROFILE_DIR", "VICTORY_BCPACK_TABLES"
+            "VICTORY_LAUNCHER_DIR", "VICTORY_TITLE_PROFILE", "VICTORY_TITLE_PROFILE_DIR", "VICTORY_BCPACK_TABLES",
+            "VICTORY_GAME_DIR", "VICTORY_TITLE_EXE", "VICTORY_DISPLAY", "VICTORY_LOG", "VICTORY_CONTROLS_FILE",
+            "VICTORY_NATIVE_1440P", "VICTORY_FRAME_INTERVAL_MS",
+            "VICTORY_DLSS", "VICTORY_DLSS_MODE", "VICTORY_STREAMLINE_DIR",
+            "VICTORY_LEVELS_ON_DEMAND", "VICTORY_WINDOW_KB", "VICTORY_WINDOW_TAILS",
+            "VICTORY_LOOSE_READ", "VICTORY_STREAM_BOUND", "VICTORY_FPS_OVERLAY", "VICTORY_PANEL",
+            "VICTORY_CACHE_DIR", "VICTORY_FILE_PHYSICAL", "VICTORY_FILE_PHYSICAL_DIR",
+            "VICTORY_RESIDENCY_LIMITED", "VICTORY_WINDOWS_TILED", "VICTORY_MEMORY_MAP"
         };
 
         // Los mismos controles por defecto que Foxhound (gameinput.rs). Sin este
@@ -1323,6 +1618,8 @@ namespace Flamingo64
         // Construye el entorno de victory.exe sin pasar por la ventana de Foxhound:
         // esa ventana avisa de que hacen falta 52 GB y pide confirmación en cada
         // arranque, aunque el modo 16 GB ya no use un page file de 40 GB.
+        public static string PhysicalFileStatus = "off";
+
         public static Dictionary<string, string> Environment(LauncherSettings s, GameInfo game, SysInfo sys)
         {
             Dictionary<string, string> env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1330,6 +1627,24 @@ namespace Flamingo64
             {
                 int eq = kv.IndexOf('=');
                 env[kv.Substring(0, eq)] = kv.Substring(eq + 1);
+            }
+            // Los switches manuales de launcher.ini se aplican antes que los que
+            // decide el launcher: un valor viejo no puede pisar la resolución, el
+            // perfil ni el modo de memoria elegidos ahora. OwnedExtra bloquea los
+            // nombres que controla el launcher para que no queden activos al
+            // cambiar de preset.
+            Dictionary<string, string> map = Read();
+            string existing = map.ContainsKey("extra") ? map["extra"] : "";
+            foreach (string raw in existing.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0) continue;
+                int eq = line.IndexOf('=');
+                string name = eq > 0 ? line.Substring(0, eq).Trim() : line;
+                if (!name.StartsWith("VICTORY_", StringComparison.OrdinalIgnoreCase)) name = "VICTORY_" + name;
+                name = name.ToUpperInvariant();
+                if (OwnedExtra.Contains(name)) continue;
+                env[name] = eq > 0 ? line.Substring(eq + 1).Trim() : "";
             }
             env["VICTORY_LAUNCHER_DIR"] = Paths.Foxhound;
             // Foxhound busca el perfil primero en %LOCALAPPDATA%\foxhound\profiles y un
@@ -1364,34 +1679,57 @@ namespace Flamingo64
             if (s.Stats) env["VICTORY_PANEL"] = "1";
             env["VICTORY_CACHE_DIR"] = s.EffectiveCacheDir;
 
-            // Se conservan los switches que el jugador añada a mano, salvo los de
-            // memoria que el launcher controla.
-            Dictionary<string, string> map = Read();
-            string existing = map.ContainsKey("extra") ? map["extra"] : "";
-            foreach (string raw in existing.Split('\n'))
+            string physical = Path.Combine(s.EffectiveCacheDir, "physical");
+            string why = "";
+            if (EnsurePhysicalDir(physical, out why))
             {
-                string line = raw.Trim();
-                if (line.Length == 0) continue;
-                int eq = line.IndexOf('=');
-                string name = eq > 0 ? line.Substring(0, eq).Trim() : line;
-                if (!name.StartsWith("VICTORY_", StringComparison.OrdinalIgnoreCase)) name = "VICTORY_" + name;
-                name = name.ToUpperInvariant();
-                if (OwnedExtra.Contains(name)) continue;
-                env[name] = eq > 0 ? line.Substring(eq + 1).Trim() : "";
-            }
-
-            try
-            {
-                string physical = Path.Combine(s.EffectiveCacheDir, "physical");
-                Directory.CreateDirectory(physical);
                 env["VICTORY_FILE_PHYSICAL"] = "1";
                 env["VICTORY_FILE_PHYSICAL_DIR"] = physical;
+                PhysicalFileStatus = physical;
             }
-            catch { }
+            else
+            {
+                // Sin el archivo físico el juego compromete ~6 GB más: se desactiva
+                // de verdad (no se deja la variable a medias) y queda en el aviso.
+                env["VICTORY_FILE_PHYSICAL"] = "0";
+                // Una carpeta antigua heredada de la sesión no debe sobrevivir a
+                // la desactivación; victory solo mira el flag, pero el log debe
+                // reflejar la decisión real.
+                env.Remove("VICTORY_FILE_PHYSICAL_DIR");
+                PhysicalFileStatus = "off: " + why;
+                Log.Warn("Archivo físico de victory desactivado: " + why);
+            }
             if (sys != null && sys.RamGb > 0 && sys.RamGb <= 32.0) env["VICTORY_RESIDENCY_LIMITED"] = "1";
             if (s.MemoryTiled) env["VICTORY_WINDOWS_TILED"] = "1";
             env["VICTORY_MEMORY_MAP"] = s.MemoryMap ? "1" : "0";
             return env;
+        }
+
+        // CreateDirectory puede tener éxito en una carpeta de solo lectura o en un
+        // disco lleno hasta que se escribe: se prueba un archivo real y se borra.
+        public static bool EnsurePhysicalDir(string dir, out string error)
+        {
+            error = "";
+            try
+            {
+                Directory.CreateDirectory(dir);
+                string probe = Path.Combine(dir, ".flamingo-write-test");
+                File.WriteAllText(probe, "ok");
+                File.Delete(probe);
+                return true;
+            }
+            catch (Exception e)
+            {
+                error = e.Message;
+                return false;
+            }
+        }
+
+        // --game acepta carpeta o ejecutable; se pasa el .exe concreto para que
+        // victory compruebe el perfil contra la copia que se va a ejecutar.
+        public static string PrepareArguments(GameInfo game)
+        {
+            return "--prepare --game \"" + game.Exe + "\"";
         }
 
         public static Dictionary<string, string> PrepareEnvironment(LauncherSettings s, GameInfo game, SysInfo sys)
@@ -1717,6 +2055,32 @@ namespace Flamingo64
 
     public static class ProcessRunner
     {
+        // El launcher puede cerrarse mientras --prepare sigue vivo: al salir el
+        // proceso .NET, la cancelación no llega a ejecutarse y Foxhound quedaría
+        // huérfano escribiendo la caché. Window_Closing mata el árbol activo.
+        static Process _active;
+
+        public static void KillActive()
+        {
+            Process p;
+            lock (typeof(ProcessRunner)) { p = _active; }
+            if (p != null) KillTree(p);
+        }
+
+        // Process.Kill mata solo el proceso padre: los `victory shaders/warm` que
+        // lanza Foxhound siguen ocupando la caché. taskkill /T mata el árbol.
+        static void KillTree(Process p)
+        {
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo("taskkill", "/PID " + p.Id + " /T /F");
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                using (Process k = Process.Start(psi)) { k.WaitForExit(5000); }
+            }
+            catch { try { p.Kill(); } catch { } }
+        }
+
         public static int Run(string exe, string args, string workDir, IDictionary<string, string> env, Action<string> onLine, int timeoutMs)
         {
             return Run(exe, args, workDir, env, onLine, timeoutMs, CancellationToken.None);
@@ -1730,6 +2094,8 @@ namespace Flamingo64
             psi.CreateNoWindow = true;
             psi.RedirectStandardOutput = true;
             psi.RedirectStandardError = true;
+            psi.StandardOutputEncoding = new UTF8Encoding(false);
+            psi.StandardErrorEncoding = new UTF8Encoding(false);
             // Un VICTORY_* que quede en la sesión no debe colarse en la partida: el
             // entorno se construye entero, como hace Foxhound con victory.exe.
             List<string> inherited = new List<string>();
@@ -1748,33 +2114,41 @@ namespace Flamingo64
                     p.OutputDataReceived += delegate(object s, DataReceivedEventArgs e) { if (e.Data != null) onLine(e.Data); };
                     p.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e) { if (e.Data != null) onLine(e.Data); };
                 }
-                p.Start();
-                if (onLine != null)
+                try
                 {
-                    p.BeginOutputReadLine();
-                    p.BeginErrorReadLine();
-                }
-                if (timeoutMs > 0)
-                {
-                    if (!p.WaitForExit(timeoutMs))
+                    p.Start();
+                    lock (typeof(ProcessRunner)) { _active = p; }
+                    if (onLine != null)
                     {
-                        try { p.Kill(); } catch { }
-                        return -1;
+                        p.BeginOutputReadLine();
+                        p.BeginErrorReadLine();
                     }
-                }
-                else
-                {
-                    while (!p.WaitForExit(500))
+                    if (timeoutMs > 0)
                     {
-                        if (ct.IsCancellationRequested)
+                        if (!p.WaitForExit(timeoutMs))
                         {
-                            try { p.Kill(); } catch { }
-                            return -2;
+                            KillTree(p);
+                            return -1;
                         }
                     }
+                    else
+                    {
+                        while (!p.WaitForExit(500))
+                        {
+                            if (ct.IsCancellationRequested)
+                            {
+                                KillTree(p);
+                                return -2;
+                            }
+                        }
+                    }
+                    p.WaitForExit(1000);
+                    return p.ExitCode;
                 }
-                p.WaitForExit(1000);
-                return p.ExitCode;
+                finally
+                {
+                    lock (typeof(ProcessRunner)) { if (_active == p) _active = null; }
+                }
             }
         }
 
@@ -1786,6 +2160,8 @@ namespace Flamingo64
             psi.CreateNoWindow = true;
             psi.RedirectStandardOutput = true;
             psi.RedirectStandardError = true;
+            psi.StandardOutputEncoding = new UTF8Encoding(false);
+            psi.StandardErrorEncoding = new UTF8Encoding(false);
             using (Process p = Process.Start(psi))
             {
                 string output = p.StandardOutput.ReadToEnd();

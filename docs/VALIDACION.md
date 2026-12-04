@@ -23,10 +23,13 @@
 4. Cuántos fps reales dan los presets **Series X · 30** y **Series X · 60+** en tres zonas:
    ciudad, autopista y campo con lluvia.
 5. Si el HUD y los menús quedan al tamaño de consola a 1440p (hace falta el perfil 0.8.3.5).
+6. Que el launcher detecta el perfil correcto antes de preparar: grupos `native_output`,
+   `scene_scale`, `upscaler_path` y `frame_rate`, sin `exe=differs`, y que ofrece Series S
+   1080p si falta alguno.
 
 ## Antes de empezar
 
-- Launcher **v1.0.8** o posterior.
+- Launcher **v1.0.9** o posterior.
 - Driver NVIDIA **570 o superior**.
 - Juego build **1.0.2.1** completo, en SSD.
 - Perfil **0.8.3.5** si lo tienes: **Perfil → Elegir otros archivos** y elige `profile.toml`
@@ -35,6 +38,23 @@
 - **No cambies el page file**: en Windows 11 lo normal es que ya esté gestionado
   automáticamente. El launcher lo detecta y no pide nada.
 
+## Fase 0 — comprobaciones del launcher (5 minutos)
+
+1. Copia el `.exe` a una carpeta limpia y ejecútalo. La primera vez debe extraer 31 archivos
+   (30 componentes + `.payload`) sin errores. Si ya tenías una instalación, puede conservar
+   tu `profile.toml` y tus tablas.
+2. Abre una segunda instancia: debe enfocar la primera y cerrarse con «Flamingo64 ya está
+   abierto», sin extraer ni escribir ajustes dos veces.
+3. Pulsa **Preparar y jugar**. Antes de la preparación debe comprobar el perfil; si todo está
+   bien, no muestra ningún aviso y el registro contiene una línea `PROFILE loaded ...` con
+   `tables=ok`, `bcpack=ok` y sin `exe=differs`.
+4. Si el perfil no trae los grupos del preset, debe ofrecer **Series S 1080p**. Prueba las
+   tres respuestas (Sí, No, Cancelar) al menos una vez.
+5. Mira **Equipo → Memoria**: el launcher descuenta 8 GB de reserva de disco y 16 GB de caché
+   cuando el page file y la caché comparten unidad. Anota el valor que muestra.
+6. Cierra el launcher mientras el juego está abierto: debe ofrecer minimizarse y seguir
+   jugando. No debe dejar el juego con la salida redirigida a un proceso muerto.
+
 ## Fase 1 — page file gestionado por Windows (modo por defecto)
 
 1. Abre el launcher y mira **Equipo → Page file**. Debe decir **«Windows gestiona · hasta
@@ -42,7 +62,8 @@
    ámbar, pulsa **Usar page file de Windows**, acepta el permiso de administrador y reinicia.
    En el caso normal no hay que pulsar nada ni reiniciar.
 2. **Juego → Preparar shaders**. Tarda 10–40 minutos; no cierres la ventana. Anota si termina
-   bien y cuánto tarda. Ya no debe aparecer ninguna ventana de Foxhound pidiendo 52 GB.
+   bien y cuánto tarda. Ya no debe aparecer ninguna ventana de Foxhound pidiendo 52 GB. Si
+   el perfil no puede aplicarse, anota el aviso exacto y si elegiste Series S 1080p.
 3. **Ajustes**: Series X · 30 nativo, 1440p, DLSS off, 30 fps, memoria «Ahorrar (16 GB)»,
    ventanas por tiles activadas (se activan solas con 16 GB), mapa de memoria **on**.
 4. Juega 10 minutos por zona:

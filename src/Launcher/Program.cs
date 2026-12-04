@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 
@@ -8,6 +9,15 @@ namespace Flamingo64
 {
     public static class Program
     {
+        static Mutex _instance;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern IntPtr FindWindow(string className, string windowName);
+        [DllImport("user32.dll")]
+        static extern bool ShowWindow(IntPtr hwnd, int command);
+        [DllImport("user32.dll")]
+        static extern bool SetForegroundWindow(IntPtr hwnd);
+
         [STAThread]
         public static void Main(string[] args)
         {
@@ -38,6 +48,25 @@ namespace Flamingo64
                 }
                 catch { }
             };
+
+            // Una sola instancia: dos launcher a la vez extraen el mismo paquete y
+            // escriben settings.ini/launcher.ini a la vez.
+            bool created = false;
+            if (!demo && string.IsNullOrEmpty(screenshot))
+            {
+                _instance = new Mutex(true, "Local\\Flamingo64-Launcher", out created);
+                if (!created)
+                {
+                    IntPtr running = FindWindow(null, "Flamingo64 · Launcher");
+                    if (running != IntPtr.Zero)
+                    {
+                        ShowWindow(running, 9); // SW_RESTORE
+                        SetForegroundWindow(running);
+                    }
+                    MessageBox.Show("Flamingo64 ya está abierto.", "Flamingo64", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+            }
 
             Application app = new Application();
             app.ShutdownMode = ShutdownMode.OnMainWindowClose;

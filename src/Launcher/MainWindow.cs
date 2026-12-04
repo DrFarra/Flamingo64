@@ -36,6 +36,7 @@ namespace Flamingo64
         bool _demo;
         bool _busy;
         bool _playing;
+        bool _closing;
         bool _loadingUi;
         bool _screenshot;
         string _page = "home";
@@ -43,9 +44,12 @@ namespace Flamingo64
         DispatcherTimer _toastTimer;
         Process _gameProcess;
         RotateTransform _spin;
+        Components.ProfileCheck _profileCheck;
+        string _profileStamp = "";
 
-        // El archivo de páginas físicas pide ~6 GB y la preparación varios GB más.
-        const double CacheMinFreeGb = 10.0;
+        // El archivo de páginas físicas de victory pide ~6 GB y la preparación de
+        // shaders varios GB más; Foxhound documenta ~10 GB solo para sus cachés.
+        const double CacheMinFreeGb = 16.0;
 
         Brush _accent, _accentSoft, _teal, _tealSoft, _amber, _amberSoft, _red, _redSoft, _blue, _text, _muted, _dim, _border;
         bool _demoFox = true, _demoStream = true, _demoProfile = true;
@@ -238,6 +242,13 @@ namespace Flamingo64
         [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
         static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+        // Evita que Windows suspenda el equipo durante los 10-40 minutos de
+        // --prepare (victory solo lo evita mientras corre el juego).
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        static extern uint SetThreadExecutionState(uint flags);
+        const uint ES_CONTINUOUS = 0x80000000;
+        const uint ES_SYSTEM_REQUIRED = 0x00000001;
+
         async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             if (_demo)
@@ -250,7 +261,32 @@ namespace Flamingo64
 
         void Window_Closing(object sender, CancelEventArgs e)
         {
+            // victory escribe su registro por la salida redirigida: si el
+            // launcher desaparece, el tubo se llena y el juego puede congelarse.
+            bool gameRunning = false;
+            try { gameRunning = _gameProcess != null && !_gameProcess.HasExited; } catch { }
+            if (gameRunning)
+            {
+                MessageBoxResult r = MessageBox.Show(this,
+                    "El juego sigue abierto.\n\n" +
+                    "El launcher debe seguir ejecutándose para vaciar el registro del juego; si se cierra, el juego puede congelarse.\n\n" +
+                    "Sí = minimizar el launcher y seguir jugando · No = cerrar el juego y salir",
+                    "Flamingo64", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (r == MessageBoxResult.Yes)
+                {
+                    e.Cancel = true;
+                    try { WindowState = WindowState.Minimized; } catch { }
+                    return;
+                }
+                // El cierre es intencionado: el evento Exited no debe abrir
+                // otro diálogo de error mientras la ventana se está cerrando.
+                _closing = true;
+                try { _gameProcess.Kill(); } catch { }
+            }
             try { if (_cts != null) _cts.Cancel(); } catch { }
+            // Al cerrar, el proceso .NET termina antes de que el bucle de
+            // cancelación pueda matar a Foxhound: se mata el árbol aquí.
+            try { ProcessRunner.KillActive(); } catch { }
         }
 
         async Task InitAsync()
@@ -394,7 +430,7 @@ namespace Flamingo64
             T("StatDiskSub").Text = _sys.GameDrive + " libre";
 
             T("FirstRunText").Text = _settings.Prepared
-                ? "Shaders y pipelines preparados. El juego arrancará en segundos; si cambias la resolución o DLSS no hace falta repetirlo."
+                ? "Shaders y pipelines preparados. El juego arrancará en segundos; solo hay que repetirlo si cambias la resolución, las texturas, el perfil o la carpeta del juego. DLSS y los fps no lo afectan."
                 : "El juego traduce unos 26.700 shaders la primera vez. Puede tardar entre 10 y 40 minutos; los siguientes arranques son rápidos.";
             Btn("PrepareShadersButton").IsEnabled = !_busy && gameOk && fox && profile;
             Btn("PrepareShadersButton").Content = _settings.Prepared ? "Volver a preparar" : "Preparar shaders";
@@ -708,11 +744,16 @@ namespace Flamingo64
             finally { _loadingUi = false; }
         }
 
-        void WriteConfigSafe()
+        bool WriteConfigSafe()
         {
-            if (_demo || _game == null || !_game.Valid) return;
-            try { FoxhoundConfig.Write(_settings, _game, _sys != null ? _sys.RamGb : 0); }
-            catch (Exception e) { Log.Warn("No se pudo escribir la configuración de Foxhound: " + e.Message); }
+            if (_demo) return true;
+            if (_game == null || !_game.Valid) return false;
+            try { FoxhoundConfig.Write(_settings, _game, _sys != null ? _sys.RamGb : 0); return true; }
+            catch (Exception e)
+            {
+                Log.Warn("No se pudo escribir la configuración de Foxhound: " + e.Message);
+                return false;
+            }
         }
 
         async Task HeroPlayAsync()
@@ -737,10 +778,13 @@ namespace Flamingo64
             {
                 if (!(await EnsureComponentsAsync())) return;
 
+                if (!(await EnsureProfileAsync())) return;
                 if (!(await EnsureMemoryAsync())) return;
                 if (!EnsureCache()) return;
 
                 WriteConfigSafe();
+                if (FoxhoundConfig.PhysicalFileStatus != null && FoxhoundConfig.PhysicalFileStatus.StartsWith("off:", StringComparison.Ordinal))
+                    Toast("Archivo físico de memoria desactivado: el juego usará más RAM.", false);
                 if (_settings.AutoPrepare && !_settings.Prepared)
                 {
                     bool ok = await RunPrepareAsync();
@@ -766,35 +810,152 @@ namespace Flamingo64
             }
         }
 
+        bool CacheSharesPageFile()
+        {
+            try
+            {
+                string page = Path.GetPathRoot(_sys.PageFileDrive);
+                string cache = Path.GetPathRoot(Path.GetFullPath(_settings.EffectiveCacheDir));
+                return !string.IsNullOrEmpty(page) && !string.IsNullOrEmpty(cache) &&
+                    string.Equals(page, cache, StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
+        }
+
+        double EffectiveReachGb()
+        {
+            if (_sys == null) return 0;
+            return _sys.CommitReachWith(CacheSharesPageFile() ? CacheMinFreeGb : 0);
+        }
+
         async Task<bool> EnsureMemoryAsync()
         {
             if (_sys == null) return true;
-            if (_sys.MemoryReady) return true;
-            // Ya no se exige un page file de 40 GB. Si Windows no puede ampliar
-            // el actual, se ofrece dejarlo gestionado por Windows (sin tamaño fijo).
+            double reach = EffectiveReachGb();
+            // Foxhound documenta ~48 GB de commit para el juego (27 GB medidos a
+            // 1440p). No se exige un page file de 40 GB: Windows lo amplía solo.
+            if (reach >= 48.0) return true;
+            string where = _sys.PageFileDrive;
+            string detail = "Con el espacio libre actual, Windows podría dar unos " +
+                reach.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles" +
+                (CacheSharesPageFile() ? " (ya descontados " + CacheMinFreeGb.ToString("0", CultureInfo.InvariantCulture) + " GB para la caché)" : "") +
+                ".\n\nEl juego compromete unos 48 GB. No hace falta fijar 40 GB: el page file crece solo si hay espacio.\n\n";
             if (_sys.PageFileAutomatic)
             {
                 // Ya está gestionado: reconfigurarlo no cambiaría nada y un
                 // reinicio extra no aporta. Se avisa y se deja continuar.
                 MessageBox.Show(this,
-                    "Windows ya gestiona el page file, pero con el espacio libre actual solo podría dar unos " +
-                    _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles.\n\n" +
-                    "Cierra el navegador y las apps de fondo, y libera espacio en " +
-                    (_sys.PageFileDrive.Length > 0 ? _sys.PageFileDrive : "el disco del sistema") +
-                    " si el juego se cierra con 'Failed to allocate'.\n\n" +
+                    detail + "Cierra el navegador y las apps de fondo, y libera espacio en " + where +
+                    " o mueve la caché a otro disco si el juego se cierra con 'Failed to allocate'.\n\n" +
                     "Windows amplía el archivo solo cuando lo necesita.",
                     "Memoria", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return true;
             }
             MessageBoxResult r = MessageBox.Show(this,
-                "Windows puede dar hasta unos " + _sys.CommitReachGb.ToString("0.#", CultureInfo.InvariantCulture) + " GB comprometibles.\n\n" +
-                "El juego usa memoria de forma intensiva. Sin un page file que pueda crecer, puede cerrarse con 'Failed to allocate'.\n\n" +
+                detail + "Sin un page file que pueda crecer, puede cerrarse con 'Failed to allocate'.\n\n" +
                 "¿Dejar que Windows gestione el page file? Sin tamaño fijo: el archivo crece solo si el juego lo necesita. " +
                 "Se pedirá permiso de administrador y hará falta reiniciar Windows.",
                 "Memoria", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (r != MessageBoxResult.Yes) return true;
             bool configured = await ConfigureManagedPageFileAsync();
             return !configured;
+        }
+
+        async Task<bool> EnsureProfileAsync()
+        {
+            if (_demo || _game == null || !_game.Valid || !File.Exists(Paths.VictoryExe)) return true;
+            string stamp = Components.ProfileCheckStamp(_settings, _game);
+            if (_profileCheck != null && _profileStamp == stamp) return true;
+            Components.ProfileCheck c = await Task.Run(delegate
+            {
+                return Components.CheckProfile(_settings, _game, _sys);
+            });
+            _profileCheck = c;
+            _profileStamp = stamp;
+
+            if (c.Avx512Missing)
+            {
+                MessageBox.Show(this,
+                    "victory.exe no puede ejecutarse en esta CPU: usa instrucciones AVX-512 y el procesador las ha rechazado (0xC000001D).\n\n" +
+                    "Activa AVX-512 en la BIOS (o quita cualquier límite de la máquina virtual). Sin eso el juego no arranca.",
+                    "CPU incompatible", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+            }
+            if (c.Crashed || c.State == "error")
+            {
+                MessageBoxResult r = MessageBox.Show(this,
+                    "No se pudo comprobar el perfil del juego:\n\n" + (c.Why.Length > 0 ? c.Why : c.Line) + "\n\n" +
+                    "Si continúas, victory.exe puede arrancar sin los parches de 1440p, DLSS o 30 fps.\n\n¿Continuar de todos modos?",
+                    "Perfil del juego", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                return r == MessageBoxResult.Yes;
+            }
+            if (c.State == "refused" || c.State == "not-loaded")
+            {
+                MessageBox.Show(this,
+                    c.State == "refused"
+                        ? "El perfil del juego fue rechazado:\n\n" + c.Why + "\n\nReinstala el perfil con Perfil → Elegir otros archivos."
+                        : "No se encontró un perfil válido para el juego. Reinstala los componentes o carga el perfil 0.8.3.5 con Perfil → Elegir otros archivos.",
+                    "Perfil del juego", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+            }
+
+            bool needsFallback = c.ExeDiffers &&
+                (_settings.Resolution == "1440" || _settings.Dlss != "off" || _settings.Fps != "title");
+            List<string> issues = new List<string>();
+            if (needsFallback)
+                issues.Add("El perfil es de otra copia del .exe: sus parches de 1440p, DLSS y límite de FPS no se aplican.");
+            if (_settings.Resolution == "1440" && !(c.Has("native_output") && c.Has("scene_scale")))
+            {
+                needsFallback = true;
+                issues.Add("El perfil no tiene el parche de salida nativa 1440p.");
+            }
+            if (_settings.Dlss != "off" && !(c.Has("upscaler_path") && c.Has("scene_scale")))
+            {
+                needsFallback = true;
+                issues.Add("El perfil no tiene el parche de DLSS.");
+            }
+            if (_settings.Fps != "title" && !c.Has("frame_rate"))
+            {
+                needsFallback = true;
+                issues.Add("El perfil no tiene el parche de límite de FPS.");
+            }
+            if (needsFallback)
+            {
+                MessageBoxResult r = MessageBox.Show(this,
+                    "El perfil no puede aplicar todo el preset actual:\n\n- " + string.Join("\n- ", issues.ToArray()) + "\n\n" +
+                    "¿Usar Series S 1080p? Es el modo de reserva: usa los arreglos de shaders y evita los parches que no existen.\n\n" +
+                    "Sí = Series S 1080p · No = continuar con el preset actual · Cancelar = no iniciar",
+                    "Perfil del juego", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+                if (r == MessageBoxResult.Cancel || r == MessageBoxResult.None) return false;
+                if (r == MessageBoxResult.Yes)
+                {
+                    _settings.Preset = "s";
+                    _settings.Resolution = "1080";
+                    _settings.Dlss = "off";
+                    _settings.Fps = "title";
+                    _settings.Save();
+                    LoadSettingsUi();
+                    UpdateUi();
+                    WriteConfigSafe();
+                    _profileStamp = Components.ProfileCheckStamp(_settings, _game);
+                    Toast("Preset cambiado a Series S 1080p", true);
+                }
+            }
+            if (!c.TablesUsable)
+            {
+                MessageBox.Show(this,
+                    "El perfil no tiene todas sus tablas (" + c.Tables + ").\n\n" +
+                    "La preparación puede fallar o las texturas BCPack verse grises. Reinstala el perfil 0.8.3.5 desde Perfil → Elegir otros archivos.",
+                    "Tablas del perfil", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            else if (c.Bcpack != "ok")
+            {
+                MessageBox.Show(this,
+                    "No se encontró bcpack-tables.bin junto al perfil. Las texturas BCPack pueden verse grises.\n\n" +
+                    "Reinstala el perfil con Perfil → Elegir otros archivos.",
+                    "BCPack", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            return true;
         }
 
         bool EnsureCache()
@@ -912,8 +1073,17 @@ namespace Flamingo64
                 Toast("Falta el juego, Foxhound o el perfil.", false);
                 return false;
             }
+            if (!(await EnsureProfileAsync())) return false;
+            // Foxhound --prepare rehace el entorno de victory desde launcher.ini:
+            // si no se pudo escribir, prepararía con otra caché o resolución.
+            if (!WriteConfigSafe())
+            {
+                Toast("No se pudo escribir la configuración de Foxhound. Revisa el espacio libre y que otro programa no bloquee launcher.ini.", false);
+                return false;
+            }
             ShowOverlay("Preparando shaders", "Foxhound está traduciendo unos 26.700 shaders y compilando pipelines. Puede tardar entre 10 y 40 minutos. No cierres el launcher.", false);
             SetOverlayLog("Iniciando Foxhound --prepare...");
+            SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
             _cts = new CancellationTokenSource();
             int lastPercent = -1;
             Action<string> onLine = delegate(string line)
@@ -941,7 +1111,7 @@ namespace Flamingo64
             {
                 int code = await Task.Run(delegate
                 {
-                    return ProcessRunner.Run(Paths.FoxhoundExe, "--prepare --game \"" + _game.Dir + "\"", Paths.Foxhound, env, onLine, 0, _cts.Token);
+                    return ProcessRunner.Run(Paths.FoxhoundExe, FoxhoundConfig.PrepareArguments(_game), Paths.Foxhound, env, onLine, 0, _cts.Token);
                 });
                 if (code == 0)
                 {
@@ -969,6 +1139,10 @@ namespace Flamingo64
                 FinishOverlay("Preparación fallida", ex.Message, false);
                 return false;
             }
+            finally
+            {
+                SetThreadExecutionState(ES_CONTINUOUS);
+            }
         }
 
         async Task PrepareShadersAsync()
@@ -981,6 +1155,7 @@ namespace Flamingo64
             UpdateUi();
             try
             {
+                if (!(await EnsureProfileAsync())) return;
                 WriteConfigSafe();
                 if (!(await EnsureMemoryAsync())) return;
                 if (!EnsureCache()) return;
@@ -1005,6 +1180,8 @@ namespace Flamingo64
             psi.CreateNoWindow = true;
             psi.RedirectStandardOutput = true;
             psi.RedirectStandardError = true;
+            psi.StandardOutputEncoding = new UTF8Encoding(false);
+            psi.StandardErrorEncoding = new UTF8Encoding(false);
             // Un VICTORY_* que quede en la sesión no debe colarse en la partida.
             List<string> inherited = new List<string>();
             foreach (string key in psi.EnvironmentVariables.Keys)
@@ -1045,29 +1222,82 @@ namespace Flamingo64
                     try { code = p.ExitCode; } catch { }
                     if (writer != null) { lock (writer) { try { writer.Dispose(); } catch { } } }
                     if (log != null) { try { log.Dispose(); } catch { } }
+                    if (_gameProcess == p) _gameProcess = null;
                     Ui(delegate
                     {
+                        if (_closing) return;
                         _playing = false;
                         UpdateUi();
-                        Toast(code == 0 ? "El juego se cerró" : "El juego se cerró (código " + code + "). Log: " + Path.GetFileName(logPath), code == 0);
+                        if (code == 0)
+                        {
+                            Toast("El juego se cerró", true);
+                            return;
+                        }
+                        string last = LastError(logPath);
+                        MessageBox.Show(this,
+                            "victory.exe terminó con código " + code + " (0x" + code.ToString("X8") + ").\n\n" +
+                            CrashHint(code) +
+                            (last.Length > 0 ? "\n\nÚltimo error del log:\n" + last : "") +
+                            "\n\nLog completo: " + logPath,
+                            "El juego se cerró", MessageBoxButton.OK, MessageBoxImage.Error);
                     });
                 };
                 _gameProcess = p;
+                // Antes de Start: si el proceso sale al instante, el evento Exited
+                // no debe encontrar _playing en false y dejar la interfaz colgada.
+                _playing = true;
                 p.Start();
-                p.BeginOutputReadLine();
-                p.BeginErrorReadLine();
+                // Si el proceso muere al instante, Begin* puede lanzar: el evento
+                // Exited ya muestra el error real y no debe confundirse con un
+                // fallo al iniciar.
+                try { p.BeginOutputReadLine(); } catch { }
+                try { p.BeginErrorReadLine(); } catch { }
             }
             catch (Exception ex)
             {
+                _playing = false;
+                _gameProcess = null;
                 if (log != null) { try { log.Dispose(); } catch { } }
                 Log.Error("Iniciar juego: " + ex);
                 Toast("No se pudo iniciar victory.exe: " + ex.Message, false);
                 return;
             }
-            _playing = true;
             Log.Info("Juego iniciado: " + Paths.VictoryExe + " " + args);
             UpdateUi();
             Toast("Juego iniciado. El primer arranque puede tardar varios minutos.", true);
+        }
+
+        static string CrashHint(int code)
+        {
+            if (code == unchecked((int)0xC000001D))
+                return "La CPU no ejecuta AVX-512: actívala en la BIOS (o quita el límite de la máquina virtual).";
+            if (code == unchecked((int)0xC0000135))
+                return "Falta una DLL: instala Visual C++ 2015-2022 x64 o revisa D3D12.";
+            if (code == unchecked((int)0xC0000005))
+                return "Acceso a memoria inválido: controlador de GPU o perfil incompatible.";
+            if (code == -1)
+                return "El proceso no pudo iniciarse.";
+            return "Revisa el log para el último 'Error:'.";
+        }
+
+        static string LastError(string path)
+        {
+            try
+            {
+                string last = "";
+                foreach (string line in File.ReadLines(path))
+                {
+                    string t = line.Trim();
+                    if (t.StartsWith("Error:", StringComparison.OrdinalIgnoreCase) ||
+                        t.StartsWith("[Error]", StringComparison.OrdinalIgnoreCase) ||
+                        t.StartsWith("panicked", StringComparison.OrdinalIgnoreCase) ||
+                        t.StartsWith("ERROR ", StringComparison.Ordinal) ||
+                        t.IndexOf(" ERROR ", StringComparison.Ordinal) >= 0)
+                        last = t;
+                }
+                return last;
+            }
+            catch { return ""; }
         }
 
         async Task AutoFindGameAsync(bool silent)
@@ -1120,9 +1350,13 @@ namespace Flamingo64
                 if (!string.IsNullOrEmpty(_settings.GameDir) && Directory.Exists(_settings.GameDir)) dlg.SelectedPath = _settings.GameDir;
                 if (dlg.ShowDialog() != WinForms.DialogResult.OK) return;
                 GameInfo info = GameInfo.Inspect(dlg.SelectedPath);
-                if (!info.ExeOk)
+                if (!info.Valid)
                 {
-                    MessageBox.Show(this, "No encontré game_scarlett_master.exe en esa carpeta.", "Carpeta del juego", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    string why = !info.ExeOk ? "No encontré game_scarlett_master.exe en esa carpeta."
+                        : !info.RpfOk ? "Faltan los archivos .rpf del juego en esa carpeta."
+                        : !info.SizeOk ? "Los .rpf suman menos de 100 GB: la copia está incompleta."
+                        : "Falta MicrosoftGame.Config en esa carpeta.";
+                    MessageBox.Show(this, why, "Carpeta del juego", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
                 _settings.GameDir = info.Dir;
