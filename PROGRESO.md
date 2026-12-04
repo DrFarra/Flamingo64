@@ -156,8 +156,7 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
     `Foxhound.exe` `67F7BD86701A588FD7DF55D333B9CB48776DAD85FB20CBC9618BA40C435E291A`
     y perfil `921A8B44C1199099853BA724A25E4D96983AC4C412DD47C924D0FDDA708550BA`.
   - Demo: `artifacts/release-v109/release-demo.png` con el pie `v1.0.9`.
-- **v1.0.10** (build y pruebas locales listas; release pendiente): guardas de partida y
-  errores accionables.
+- **v1.0.10** (publicada): guardas de partida y errores accionables.
   - `GameRunning` consulta el proceso real: con el juego abierto se deshabilitan **Preparar y
     jugar** y **Preparar shaders**, y se bloquean reinstalar componentes, cambiar el perfil,
     tocar el page file y probar la GPU. `LaunchGame` vuelve a comprobar el proceso antes de
@@ -175,10 +174,13 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
     códigos (1455, `0x8007000E`, `0x887A0005`, `0x887A0006`, `0xC000001D`, `0xC0000006`,
     `0xC0000142`, `0xC000007B`, `0xC0000409`, `0x80070005`) en verde.
   - Demo: `artifacts/release-v110/release-demo.png` con el pie `v1.0.10`.
+  - Release v1.0.10 publicada con el asset verificado y extracción limpia
+    (`artifacts/extract-v110-release`); demo desde el asset idéntica a la de `dist`
+    (SHA-256 `D35461D8421E3DDD3A438B70F1AD0CFFA12C9B965DC0ABD75F6C351CD64F0F35`).
 
 ### Siguiente
-0. v1.0.9 publicada: tag `v1.0.9`, release y asset descargado de GitHub con tamaño, SHA-256,
-   versión `1.0.9.0`, extracción limpia y arranque en modo demo verificados (ver Evidencia).
+0. v1.0.10 publicada: tag `v1.0.10`, release y asset descargado de GitHub con tamaño, SHA-256,
+   versión `1.0.10.0`, extracción limpia y arranque en modo demo verificados (ver Evidencia).
 1. Si consigues el perfil 0.8.3.5, cárgalo en **Perfil → Elegir otros archivos** antes de
    medir: corrige el tamaño del HUD y añade la lista de pipelines. Sin él, el mundo es 1:1
    pero el HUD se ve algo más grande. El procedimiento completo (page file gestionado,
@@ -264,8 +266,9 @@ Get-ChildItem .\artifacts\test-*.ps1 | ForEach-Object {
 
 ## Evidencia de verificación
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
-- Release actual (publicada): https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.9.
-- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.8.
+- Release actual (publicada): https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.10.
+- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.9.
+- Release v1.0.8: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.8.
 - Release v1.0.7: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.7.
 - Release v1.0.6: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.6.
 - Release v1.0.5: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.5.
@@ -274,8 +277,8 @@ Get-ChildItem .\artifacts\test-*.ps1 | ForEach-Object {
 - Release v1.0.2: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.2.
 - Release v1.0.1: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.1.
 - Release v1.0.0: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
-- `dist/Flamingo64.exe`: 68.681.216 bytes con payload embebido, versión 1.0.9.0,
-  SHA-256 `FD7E954F755A56B574BC45A26726B5B20DEBAF927B2F839ACB8CD9DF5D3CCB6F`.
+- `dist/Flamingo64.exe`: 68.684.800 bytes con payload embebido, versión 1.0.10.0,
+  SHA-256 `CA394DD14D944196D3D67F7558AC9CC9D9CE8D8FFDD6FA1859B7D67719E2594F`.
 - **v1.0.5**: asset de 68.644.352 bytes, SHA-256
   `2AB9036EFF69AC3F05630217970883773A2A9F79E895855499C5329A94AAB6DE`, descargado de
   GitHub con el mismo tamaño, versión 1.0.5.0 y hash; arranca en modo demo
@@ -301,6 +304,15 @@ Get-ChildItem .\artifacts\test-*.ps1 | ForEach-Object {
   descargado (`artifacts/release-v109/release-demo-asset.png`, SHA-256
   `1D695AE24F4EB9D1C25EDE25CFDB72278CCA3E6972D14B580674B5649D4FD234`, idéntico al demo
   de `dist`).
+- **v1.0.10**: asset de 68.684.800 bytes, SHA-256
+  `CA394DD14D944196D3D67F7558AC9CC9D9CE8D8FFDD6FA1859B7D67719E2594F`, descargado de
+  GitHub con el mismo tamaño, versión 1.0.10.0 y hash; extracción limpia en
+  `artifacts/extract-v110-release` (33 archivos totales, 141.739.806 bytes; 31 de payload,
+  141.739.222 bytes; `.payload` = 2; sin carpeta `development`; mismos hashes de
+  `victory.exe`, `Foxhound.exe`, perfil y tablas que v1.0.9) y arranque en modo demo desde el
+  asset descargado (`artifacts/release-v110/release-demo-asset.png`, SHA-256
+  `D35461D8421E3DDD3A438B70F1AD0CFFA12C9B965DC0ABD75F6C351CD64F0F35`, idéntico al demo
+  de `dist`; el OCR del pie lee «v 1.0.1C · por DrFarra» por el tamaño de la fuente).
 - Launcher **v1.0.8**: extracción limpia en `artifacts/extract-v108-final`: 31 archivos
   (30 + marcador), 141.739.222 bytes, `.payload` = 2, mismos hashes que v1.0.7
   (`victory.exe` `60DC3819…3D3EB0`).
