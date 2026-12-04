@@ -1,7 +1,7 @@
 # PROGRESO — Flamingo64 Launcher
 
 > Estado durable del proyecto. Actualizar al terminar cada sesión.
-> Última actualización: 2026-12-03 (v1.0.9)
+> Última actualización: 2026-12-03 (v1.0.10)
 
 ## Objetivo
 Publicar un único `Flamingo64.exe` que prepare y ejecute GTA VI build Xbox Series 1.0.2.1 en
@@ -114,8 +114,8 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
     sube el umbral a 16 GiB (10 de caché + 6 del archivo físico).
   - Pruebas: `test-direct-env.ps1`, `test-extra-config.ps1`, `test-profile-stamp.ps1` y
     `test-payload-preserve.ps1` en verde.
-- **v1.0.9** (código y artefactos verificados; release pendiente de decisión): auditoría de
-  primer arranque.
+- **v1.0.9** (publicada): perfil comprobado contra el ejecutable real y auditoría de primer
+  arranque.
   - `ShaderStamp` añade resolución, identidad del juego (carpeta, `.exe` y RPFs) e identidad
     de `victory.exe`: cambiar de copia o de build invalida la caché de shaders.
   - `ProfileCheck` ejecuta `victory.exe title-profile status "<exe>"` (30 s) y parsea el
@@ -156,11 +156,29 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
     `Foxhound.exe` `67F7BD86701A588FD7DF55D333B9CB48776DAD85FB20CBC9618BA40C435E291A`
     y perfil `921A8B44C1199099853BA724A25E4D96983AC4C412DD47C924D0FDDA708550BA`.
   - Demo: `artifacts/release-v109/release-demo.png` con el pie `v1.0.9`.
+- **v1.0.10** (build y pruebas locales listas; release pendiente): guardas de partida y
+  errores accionables.
+  - `GameRunning` consulta el proceso real: con el juego abierto se deshabilitan **Preparar y
+    jugar** y **Preparar shaders**, y se bloquean reinstalar componentes, cambiar el perfil,
+    tocar el page file y probar la GPU. `LaunchGame` vuelve a comprobar el proceso antes de
+    arrancar para que no pueda haber dos partidas.
+  - El botón principal muestra «JUEGO EN CURSO» mientras `_playing` está activo.
+  - `CrashHint` cubre 1455 (page file/commit), `E_OUTOFMEMORY`, `device removed/hung`,
+    `STATUS_IN_PAGE_ERROR`, fallo de inicialización de DLL, DLL de 32/64 bits, fail-fast y
+    acceso denegado. `LastError` reconoce `Failed to allocate`, `out of memory`, `device
+    removed` y `device hung`; si aparece `Failed to allocate`, el diálogo recomienda cerrar
+    apps y usar Series S 1080p.
+  - Build v1.0.10: 68.684.800 bytes, SHA-256
+    `CA394DD14D944196D3D67F7558AC9CC9D9CE8D8FFDD6FA1859B7D67719E2594F`,
+    versión `1.0.10.0`.
+  - Pruebas: las cinco de artefacto en verde y sonda de reflexión de `CrashHint` con 10
+    códigos (1455, `0x8007000E`, `0x887A0005`, `0x887A0006`, `0xC000001D`, `0xC0000006`,
+    `0xC0000142`, `0xC000007B`, `0xC0000409`, `0x80070005`) en verde.
+  - Demo: `artifacts/release-v110/release-demo.png` con el pie `v1.0.10`.
 
 ### Siguiente
-0. Publicar v1.0.9 solo después de revisar el diff completo: crear el tag `v1.0.9`, compilar,
-   subir el asset, descargarlo de GitHub y comprobar tamaño, SHA-256, versión `1.0.9.0` y
-   arranque en modo demo.
+0. v1.0.9 publicada: tag `v1.0.9`, release y asset descargado de GitHub con tamaño, SHA-256,
+   versión `1.0.9.0`, extracción limpia y arranque en modo demo verificados (ver Evidencia).
 1. Si consigues el perfil 0.8.3.5, cárgalo en **Perfil → Elegir otros archivos** antes de
    medir: corrige el tamaño del HUD y añade la lista de pipelines. Sin él, el mundo es 1:1
    pero el HUD se ve algo más grande. El procedimiento completo (page file gestionado,
@@ -246,9 +264,9 @@ Get-ChildItem .\artifacts\test-*.ps1 | ForEach-Object {
 
 ## Evidencia de verificación
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
-- Release actual (publicada): https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.8.
-- v1.0.9: pendiente de publicar (código y artefactos verificados).
-- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.7.
+- Release actual (publicada): https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.9.
+- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.8.
+- Release v1.0.7: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.7.
 - Release v1.0.6: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.6.
 - Release v1.0.5: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.5.
 - Release v1.0.4: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.4.
@@ -275,6 +293,14 @@ Get-ChildItem .\artifacts\test-*.ps1 | ForEach-Object {
   GitHub con el mismo tamaño, versión 1.0.8.0 y hash; extracción limpia en
   `artifacts/extract-v108-release` (31 archivos, 141.739.222 bytes, `.payload` = 2) y
   arranque en modo demo (`artifacts/release-v108/release-demo.png`).
+- **v1.0.9**: asset de 68.681.216 bytes, SHA-256
+  `FD7E954F755A56B574BC45A26726B5B20DEBAF927B2F839ACB8CD9DF5D3CCB6F`, descargado de
+  GitHub con el mismo tamaño, versión 1.0.9.0 y hash; extracción limpia en
+  `artifacts/extract-v109-release` (33 archivos totales, 141.739.806 bytes; 31 de payload,
+  141.739.222 bytes; `.payload` = 2; sin carpeta `development`) y arranque en modo demo desde el asset
+  descargado (`artifacts/release-v109/release-demo-asset.png`, SHA-256
+  `1D695AE24F4EB9D1C25EDE25CFDB72278CCA3E6972D14B580674B5649D4FD234`, idéntico al demo
+  de `dist`).
 - Launcher **v1.0.8**: extracción limpia en `artifacts/extract-v108-final`: 31 archivos
   (30 + marcador), 141.739.222 bytes, `.payload` = 2, mismos hashes que v1.0.7
   (`victory.exe` `60DC3819…3D3EB0`).

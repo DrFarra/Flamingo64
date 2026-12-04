@@ -29,7 +29,7 @@
 
 ## Antes de empezar
 
-- Launcher **v1.0.9** o posterior.
+- Launcher **v1.0.10** o posterior.
 - Driver NVIDIA **570 o superior**.
 - Juego build **1.0.2.1** completo, en SSD.
 - Perfil **0.8.3.5** si lo tienes: **Perfil → Elegir otros archivos** y elige `profile.toml`
@@ -53,7 +53,8 @@
 5. Mira **Equipo → Memoria**: el launcher descuenta 8 GB de reserva de disco y 16 GB de caché
    cuando el page file y la caché comparten unidad. Anota el valor que muestra.
 6. Cierra el launcher mientras el juego está abierto: debe ofrecer minimizarse y seguir
-   jugando. No debe dejar el juego con la salida redirigida a un proceso muerto.
+   jugando. No debe dejar el juego con la salida redirigida a un proceso muerto. Con el
+   juego abierto, **Preparar y jugar** y **Preparar shaders** deben quedar deshabilitados.
 
 ## Fase 1 — page file gestionado por Windows (modo por defecto)
 
@@ -65,7 +66,8 @@
    bien y cuánto tarda. Ya no debe aparecer ninguna ventana de Foxhound pidiendo 52 GB. Si
    el perfil no puede aplicarse, anota el aviso exacto y si elegiste Series S 1080p.
 3. **Ajustes**: Series X · 30 nativo, 1440p, DLSS off, 30 fps, memoria «Ahorrar (16 GB)»,
-   ventanas por tiles activadas (se activan solas con 16 GB), mapa de memoria **on**.
+   ventanas por tiles activadas (se activan solas con 16 GB), mapa de memoria **off**
+   (es un diagnóstico opt-in; solo se activa para medir).
 4. Juega 10 minutos por zona:
    - centro de la ciudad con tráfico;
    - autopista a velocidad máxima;
@@ -86,8 +88,9 @@
 2. Repite la misma ruta de 10 minutos por zona.
 3. Busca en el registro `Failed to allocate`, cierres, texturas que no cargan o menús rotos.
 4. **Registro → Guardar informe**.
-5. En el log del juego busca las líneas `memory map (...)` (una por minuto). Anota el pico
-   de committed y las categorías que más crecen.
+5. Activa **Ajustes → Mapa de memoria: on (diagnóstico)** y busca en el log las líneas
+   `memory map (...)` (una por minuto). Anota el pico de committed y las categorías que más
+   crecen; al terminar, vuelve a dejarlo en off.
 6. Si falla, vuelve a **Equipo → Usar page file de Windows** y reinicia. No hay que volver
    a 40 GB.
 
@@ -103,7 +106,7 @@
 |---|---|
 | Fase 1 estable a 30 fps | Quédate en el page file gestionado. No hace falta 40 GB. |
 | Fase 1 con tirones en la BX500 | Normal si Windows amplía el archivo: prueba Series S 1080p y cierra apps de fondo. |
-| Fase 1 falla con `Failed to allocate` | Pasa a la Fase 2 (4 GB + tiles). Si sigue, adjunta el informe. |
+| Fase 1 falla con `Failed to allocate` o error 1455 | Pasa a la Fase 2 (4 GB + tiles). Si sigue, adjunta el informe. |
 | Fase 2 estable y pico < ~19 GB | Puedes quedarte en 4 GB + tiles; guarda el informe. |
 | Fase 2 también falla | Vuelve al page file gestionado y envía el informe; el problema no es el tamaño del page file. |
 | Fase 3 supera 30 estables | Usa 60+ en escenas ligeras; no fuerces 60 en ciudad. |

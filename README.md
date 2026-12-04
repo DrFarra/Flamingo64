@@ -52,12 +52,15 @@ La v1.0.9 comprueba el perfil contra el ejecutable real antes de preparar (salid
 DLSS y límite de FPS), propone Series S 1080p si falta algún grupo, verifica que el archivo
 físico se pueda escribir tanto en el arranque directo como en `--prepare` y evita que dos
 instancias del launcher se pisen. Si el juego termina con un código de error, muestra el
-último error del registro en lugar de cerrarse sin explicación.
+último error del registro en lugar de cerrarse sin explicación. La v1.0.10 bloquea lanzar
+otra partida, preparar shaders o cambiar el page file mientras el juego está abierto, y
+traduce los errores más comunes (1455, `device removed`, `out of memory`) a una acción
+concreta.
 
 ## Descarga y uso
 
 1. Entra en [Releases](https://github.com/DrFarra/Flamingo64/releases/latest) y descarga
-   `Flamingo64.exe` (**v1.0.9** o posterior). La v1.0.7, v1.0.8 y v1.0.9 usan un `victory.exe`
+   `Flamingo64.exe` (**v1.0.10** o posterior). La v1.0.7 a la v1.0.10 usan un `victory.exe`
    compilado para Zen 5 (AVX-512); si cambias de CPU, usa la v1.0.4, que es genérica.
 2. Ejecútalo. Al no estar firmado, Windows puede mostrar SmartScreen:
    **Más información → Ejecutar de todas formas**.
@@ -72,6 +75,8 @@ instancias del launcher se pisen. Si el juego termina con un código de error, m
      shaders (una sola vez) para asegurar que usa el perfil incluido.
    - Cuando termina, el juego arranca con el preset elegido. El launcher ejecuta
      `victory.exe` directamente, sin la ventana de 52 GB de Foxhound.
+   - Mientras el juego está abierto, el botón principal queda deshabilitado: no se puede
+     lanzar una segunda partida ni preparar shaders por accidente. Cierra el juego primero.
 5. Los siguientes arranques son rápidos: abre el launcher y pulsa **Preparar y jugar**.
 
 ## Presets nativos (sin DLSS ni frame generation)
@@ -197,7 +202,10 @@ cierre ni un congelamiento; el launcher muestra el progreso y el registro.
 | “Memoria justa” | Page file desactivado o muy pequeño | Pulsa **Usar page file de Windows** y reinicia. No hacen falta 40 GB. |
 | Tirones al caminar o conducir | 16 GB paginando | Page file en SSD, cierra apps de fondo y prueba Series S 1080p. |
 | Se cierra al cargar la ciudad | Page file desactivado | Deja que Windows gestione el page file y reinicia. |
+| Error 1455 | Windows se quedó sin memoria comprometible | Cierra el navegador y las apps de fondo, deja el page file en Windows y reinicia. |
 | `Failed to allocate` | La memoria privada del layer no cabe | Prueba **Page file de 4 GB (experimental)** con ventanas por tiles; si sigue, vuelve a **Usar page file de Windows**. |
+| `device removed` / `device hung` | Driver o overclock inestable | Actualiza el driver, cierra overlays y prueba Series S 1080p. |
+| "El juego ya está abierto" | Ya hay una partida en curso | Ciérrala antes de preparar otra; el botón principal se deshabilita solo. |
 | Primer arranque muy lento | Shaders sin traducir | Espera; solo pasa la primera vez. |
 | DLSS no aparece | Streamline no instalado | Reinstala componentes; el preset nativo no lo necesita. |
 | El juego no arranca | Falta la carpeta o la build no es 1.0.2.1 | Revisa **Juego** y **Registro**. |

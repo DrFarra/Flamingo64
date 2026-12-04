@@ -47,6 +47,16 @@ namespace Flamingo64
         Components.ProfileCheck _profileCheck;
         string _profileStamp = "";
 
+        bool GameRunning
+        {
+            get
+            {
+                Process p = _gameProcess;
+                if (p == null) return false;
+                try { return !p.HasExited; } catch { return false; }
+            }
+        }
+
         // El archivo de páginas físicas de victory pide ~6 GB y la preparación de
         // shaders varios GB más; Foxhound documenta ~10 GB solo para sus cachés.
         const double CacheMinFreeGb = 16.0;
@@ -384,12 +394,13 @@ namespace Flamingo64
             T("SideStatus").Text = _busy ? "Trabajando" : gpuBlocked ? "GPU no compatible" : !gameOk ? "Falta el juego" : !fox || !stream || !profile ? "Faltan componentes" : !memReady ? "Memoria justa" : _playing ? "Jugando" : "Listo";
             EllipseDot("SideDot", _busy || _playing ? "info" : gpuBlocked ? "bad" : ready ? "ok" : "warn");
 
-            if (gpuBlocked) T("HeroPlayText").Text = "VER EQUIPO";
+            if (_playing) T("HeroPlayText").Text = "JUEGO EN CURSO";
+            else if (gpuBlocked) T("HeroPlayText").Text = "VER EQUIPO";
             else if (!gameOk) T("HeroPlayText").Text = "ELEGIR JUEGO";
             else if (!fox || !stream) T("HeroPlayText").Text = "PREPARAR COMPONENTES";
             else if (!profile) T("HeroPlayText").Text = "AÑADIR PERFIL";
             else T("HeroPlayText").Text = "PREPARAR Y JUGAR";
-            Btn("HeroPlay").IsEnabled = !_busy;
+            Btn("HeroPlay").IsEnabled = !_busy && !_playing;
 
             if (gameOk)
                 T("HeroBuildText").Text = (_game.DeviceFamily.Length > 0 ? _game.DeviceFamily.ToUpperInvariant() : "XBOX SERIES") + "  ·  BUILD " + _game.Version;
@@ -432,7 +443,7 @@ namespace Flamingo64
             T("FirstRunText").Text = _settings.Prepared
                 ? "Shaders y pipelines preparados. El juego arrancará en segundos; solo hay que repetirlo si cambias la resolución, las texturas, el perfil o la carpeta del juego. DLSS y los fps no lo afectan."
                 : "El juego traduce unos 26.700 shaders la primera vez. Puede tardar entre 10 y 40 minutos; los siguientes arranques son rápidos.";
-            Btn("PrepareShadersButton").IsEnabled = !_busy && gameOk && fox && profile;
+            Btn("PrepareShadersButton").IsEnabled = !_busy && !_playing && gameOk && fox && profile;
             Btn("PrepareShadersButton").Content = _settings.Prepared ? "Volver a preparar" : "Preparar shaders";
 
             // Equipo
@@ -760,6 +771,11 @@ namespace Flamingo64
         {
             if (_demo) { Toast("Modo demostración: aquí se prepararía el juego.", true); return; }
             if (_busy) return;
+            if (GameRunning)
+            {
+                Toast("El juego ya está abierto. Ciérralo antes de preparar otra partida.", false);
+                return;
+            }
             if (_sys == null) await RefreshAllAsync(false);
             if (_sys != null && _sys.GpuBlocked)
             {
@@ -1149,6 +1165,7 @@ namespace Flamingo64
         {
             if (_demo) { Toast("Modo demostración", true); return; }
             if (_busy) return;
+            if (GameRunning) { Toast("El juego está abierto. Ciérralo antes de preparar shaders.", false); return; }
             if (_game == null || !_game.Valid) { Navigate("game"); Toast("Elige primero la carpeta del juego.", false); return; }
             if (!FoxReady || !ProfileReady) { await EnsureComponentsAsync(); return; }
             _busy = true;
@@ -1170,6 +1187,7 @@ namespace Flamingo64
 
         void LaunchGame()
         {
+            if (GameRunning) { Toast("El juego ya está abierto.", false); return; }
             WriteConfigSafe();
             Dictionary<string, string> env = FoxhoundConfig.Environment(_settings, _game, _sys);
             string console = _settings.Resolution == "1080" ? "series-s" : "series-x";
@@ -1234,9 +1252,13 @@ namespace Flamingo64
                             return;
                         }
                         string last = LastError(logPath);
+                        string hint = CrashHint(code);
+                        if (last.IndexOf("Failed to allocate", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            last.IndexOf("out of memory", StringComparison.OrdinalIgnoreCase) >= 0)
+                            hint += "\n\nEl runtime no encontró memoria: cierra navegador y overlays, deja el page file en Windows y, si sigue, usa Series S 1080p.";
                         MessageBox.Show(this,
                             "victory.exe terminó con código " + code + " (0x" + code.ToString("X8") + ").\n\n" +
-                            CrashHint(code) +
+                            hint +
                             (last.Length > 0 ? "\n\nÚltimo error del log:\n" + last : "") +
                             "\n\nLog completo: " + logPath,
                             "El juego se cerró", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -1271,10 +1293,28 @@ namespace Flamingo64
         {
             if (code == unchecked((int)0xC000001D))
                 return "La CPU no ejecuta AVX-512: actívala en la BIOS (o quita el límite de la máquina virtual).";
+            if (code == 1455)
+                return "Windows se quedó sin memoria comprometible (error 1455): cierra apps, deja el page file en Windows y reinicia antes de reintentar.";
+            if (code == unchecked((int)0x8007000E))
+                return "El runtime se quedó sin memoria (E_OUTOFMEMORY): cierra apps y, si sigue, usa Series S 1080p.";
+            if (code == unchecked((int)0x887A0005))
+                return "La GPU se desconectó (device removed): actualiza el driver, cierra overlays y baja el preset.";
+            if (code == unchecked((int)0x887A0006))
+                return "La GPU dejó de responder (device hung): baja el preset o actualiza el driver.";
+            if (code == unchecked((int)0xC0000006))
+                return "Error de E/S al paginar: revisa el disco y el page file; no lo pongas en un HDD.";
             if (code == unchecked((int)0xC0000135))
                 return "Falta una DLL: instala Visual C++ 2015-2022 x64 o revisa D3D12.";
+            if (code == unchecked((int)0xC0000142))
+                return "Una DLL no se pudo inicializar: instala Visual C++ 2015-2022 x64 y revisa D3D12.";
+            if (code == unchecked((int)0xC000007B))
+                return "DLL de 32/64 bits incorrecta: reinstala los componentes y D3D12.";
             if (code == unchecked((int)0xC0000005))
                 return "Acceso a memoria inválido: controlador de GPU o perfil incompatible.";
+            if (code == unchecked((int)0xC0000409))
+                return "El runtime abortó (fail-fast): revisa el último error del log y el perfil.";
+            if (code == unchecked((int)0x80070005))
+                return "Acceso denegado: revisa el antivirus y los permisos de la carpeta del juego y de la caché.";
             if (code == -1)
                 return "El proceso no pudo iniciarse.";
             return "Revisa el log para el último 'Error:'.";
@@ -1292,7 +1332,11 @@ namespace Flamingo64
                         t.StartsWith("[Error]", StringComparison.OrdinalIgnoreCase) ||
                         t.StartsWith("panicked", StringComparison.OrdinalIgnoreCase) ||
                         t.StartsWith("ERROR ", StringComparison.Ordinal) ||
-                        t.IndexOf(" ERROR ", StringComparison.Ordinal) >= 0)
+                        t.IndexOf(" ERROR ", StringComparison.Ordinal) >= 0 ||
+                        t.IndexOf("Failed to allocate", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("out of memory", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("device removed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("device hung", StringComparison.OrdinalIgnoreCase) >= 0)
                         last = t;
                 }
                 return last;
@@ -1372,6 +1416,7 @@ namespace Flamingo64
         {
             if (_demo) { Toast("Modo demostración", true); return; }
             if (_busy) return;
+            if (GameRunning) { Toast("El juego está abierto. Ciérralo antes de reinstalar componentes.", false); return; }
             _busy = true;
             UpdateUi();
             try
@@ -1442,6 +1487,7 @@ namespace Flamingo64
         {
             if (_demo) { Toast("Modo demostración", true); return; }
             if (_busy) return;
+            if (GameRunning) { Toast("El juego está abierto. Ciérralo antes de reinstalar componentes.", false); return; }
             _busy = true;
             UpdateUi();
             try
@@ -1517,6 +1563,7 @@ namespace Flamingo64
         async Task<bool> InstallD3D12Async()
         {
             if (_demo) { Toast("Modo demostración", true); return false; }
+            if (GameRunning) { Toast("El juego está abierto. Ciérralo antes de reinstalar componentes.", false); return false; }
             if (!Components.FoxhoundReady) { Toast("Instala Foxhound primero.", false); return false; }
             ShowOverlay("Descargando D3D12", "victory.exe get-d3d12 está trayendo el Agility SDK de Microsoft.", false);
             try
@@ -1539,6 +1586,7 @@ namespace Flamingo64
         async Task<bool> ConfigureManagedPageFileAsync()
         {
             if (_demo) { Toast("Modo demostración", true); return false; }
+            if (GameRunning) { Toast("El juego está abierto. Ciérralo antes de cambiar el page file.", false); return false; }
             if (_sys == null) await RefreshAllAsync(false);
             if (_sys == null) return false;
             if (_sys.PageFileAutomatic)
@@ -1579,6 +1627,7 @@ namespace Flamingo64
         async Task<bool> ConfigureSmallPageFileAsync()
         {
             if (_demo) { Toast("Modo demostración", true); return false; }
+            if (GameRunning) { Toast("El juego está abierto. Ciérralo antes de cambiar el page file.", false); return false; }
             if (_sys == null) await RefreshAllAsync(false);
             if (_sys == null) return false;
             if (!_settings.MemoryTiled)
@@ -1632,6 +1681,7 @@ namespace Flamingo64
         async Task TestGpuAsync()
         {
             if (_demo) { Toast("Modo demostración", true); return; }
+            if (GameRunning) { Toast("El juego está abierto. Ciérralo antes de probar la GPU.", false); return; }
             if (!Components.FoxhoundReady) { Toast("Instala Foxhound primero.", false); return; }
             ShowOverlay("Probando GPU", "Creando el dispositivo D3D12 y comprobando DLSS...", false);
             StringBuilder output = new StringBuilder();
@@ -1702,6 +1752,7 @@ namespace Flamingo64
 
         void InstallProfileFrom(IEnumerable<string> paths)
         {
+            if (GameRunning) { Toast("El juego está abierto. Ciérralo antes de cambiar el perfil.", false); return; }
             try
             {
                 List<string> files = new List<string>();
