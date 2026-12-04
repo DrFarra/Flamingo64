@@ -62,7 +62,7 @@
    X GB»** y la memoria debe salir en verde. Si dice «Sin page file» o el aviso está en
    ámbar, pulsa **Usar page file de Windows**, acepta el permiso de administrador y reinicia.
    En el caso normal no hay que pulsar nada ni reiniciar.
-2. **Juego → Preparar shaders**. Tarda 10–40 minutos; no cierres la ventana. Anota si termina
+2. **Inicio → Preparar shaders**. Tarda 10–40 minutos; no cierres la ventana. Anota si termina
    bien y cuánto tarda. Ya no debe aparecer ninguna ventana de Foxhound pidiendo 52 GB. Si
    el perfil no puede aplicarse, anota el aviso exacto y si elegiste Series S 1080p.
 3. **Ajustes**: Series X · 30 nativo, 1440p, DLSS off, 30 fps, memoria «Ahorrar (16 GB)»,

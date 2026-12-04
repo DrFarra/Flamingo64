@@ -60,7 +60,7 @@ concreta.
 ## Descarga y uso
 
 1. Entra en [Releases](https://github.com/DrFarra/Flamingo64/releases/latest) y descarga
-   `Flamingo64.exe` (**v1.0.10** o posterior). La v1.0.7 a la v1.0.10 usan un `victory.exe`
+   `Flamingo64.exe` (**v1.0.10** o posterior). De la v1.0.7 a la v1.0.10 se usa un `victory.exe`
    compilado para Zen 5 (AVX-512); si cambias de CPU, usa la v1.0.4, que es genérica.
 2. Ejecútalo. Al no estar firmado, Windows puede mostrar SmartScreen:
    **Más información → Ejecutar de todas formas**.
