@@ -96,7 +96,7 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
     `%LOCALAPPDATA%\foxhound\controls.txt` si el jugador ya lo personalizó.
   - Las tiles se activan solas con 20 GB de RAM o menos; el mapa de memoria queda opt-in.
   - UI y textos sin referencias a 40 GB; el botón principal es **Usar page file de Windows**.
-- **v1.0.8** (en curso): perfil determinista, sello de fuentes de shaders y aviso de espacio.
+- **v1.0.8** (publicada): perfil determinista, sello de fuentes de shaders y aviso de espacio.
   - `VICTORY_TITLE_PROFILE_DIR` y `VICTORY_BCPACK_TABLES` se fijan a la carpeta del launcher
     en el entorno directo y en `--prepare`; `OwnedExtra` impide que un `extra` viejo o manual
     los pise. Así el perfil incluido gana a un perfil antiguo instalado en
@@ -208,6 +208,11 @@ Start-Process .\dist\Flamingo64.exe
   `DE9A34BD82FCBD17AA878491CE6F4B4BFECB2F5B217249E3FD9392AE37E4C342`, descargado de
   GitHub con el mismo tamaño, versión 1.0.7.0 y hash; arranca en modo demo
   (`artifacts/release-v107/release-demo.png`).
+- **v1.0.8**: asset de 68.663.296 bytes, SHA-256
+  `BD8E744741F2CC79DE517D75FCD5C3CA054A1DC3A0A021CEF364D072B8374458`, descargado de
+  GitHub con el mismo tamaño, versión 1.0.8.0 y hash; extracción limpia en
+  `artifacts/extract-v108-release` (31 archivos, 141.739.222 bytes, `.payload` = 2) y
+  arranque en modo demo (`artifacts/release-v108/release-demo.png`).
 - Launcher **v1.0.8**: extracción limpia en `artifacts/extract-v108-final`: 31 archivos
   (30 + marcador), 141.739.222 bytes, `.payload` = 2, mismos hashes que v1.0.7
   (`victory.exe` `60DC3819…3D3EB0`).
