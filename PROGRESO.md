@@ -1,7 +1,7 @@
 # PROGRESO — Flamingo64 Launcher
 
 > Estado durable del proyecto. Actualizar al terminar cada sesión.
-> Última actualización: 2026-12-03 (v1.0.11)
+> Última actualización: 2026-12-04 (v1.0.12)
 
 ## Objetivo
 Publicar un único `Flamingo64.exe` que prepare y ejecute GTA VI build Xbox Series 1.0.2.1 en
@@ -190,10 +190,39 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
     `test-start-hint.ps1`).
   - Demo: `artifacts/demo-v111` (inicio, equipo y juego) con el pie `v1.0.11`; demo desde
     el asset en `artifacts/release-v111/demo-asset/home.png`, idéntico al de `dist`.
+- **v1.0.12** (en curso de publicación): runtime de Visual C++ y margen de disco.
+  - `EnsureVcRuntime` comprueba `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll` y `MSVCP140.dll`
+    antes de la sonda del perfil, de `--prepare` y de instalar D3D12. Si faltan en
+    `System32` o son más viejos que los del juego, los copia de la carpeta del juego; si no
+    están en ningún sitio, da un error accionable con el enlace oficial.
+  - La comparación usa las partes numéricas de la versión de archivo (las DLL traen
+    «14.29.30157.0 built by: cloudtest»). Una copia de 0 bytes, sin versión o más vieja se
+    repara; una copia válida más nueva se respeta.
+  - Auditoría PE: `game_scarlett_master.exe` y sus DLL solo importan esas tres del runtime;
+    `concrt140`, `vcomp140`, `vccorlib140` y los `msvcp140_*` no se referencian. La
+    `MSVCP140` 14.44 de Windows solo usa símbolos que la `VCRUNTIME140` 14.29 del juego
+    exporta, así que mezclar versiones no rompe la carga.
+  - `InstallD3D12` recibe el `GameInfo` para poder copiar el runtime del juego también en
+    ese camino. `StartFailureHint` reconoce los errores nativos 2/3 (archivo ausente o
+    antivirus) y propone excluir `%LOCALAPPDATA%\Flamingo64` y reinstalar componentes.
+  - `CacheMinFreeGb` 16 → 20 GiB: el archivo físico reserva 6,1 GiB enteros y la caché
+    ~10 GB, con margen para preparar. Sigue siendo solo un aviso.
+  - Build v1.0.12: 68.687.872 bytes, SHA-256
+    `50E3F1C56248A9B843300F605A8E1C382914AB17CDE4B2C77DFCB71A6A95966C`,
+    versión `1.0.12.0`.
+  - Pruebas: siete de artefacto en verde; `test-vcruntime.ps1` cubre System32
+    presente/ausente/viejo/nuevo, el juego real, destino viejo, destino de 0 bytes y destino
+    sin versión. `test-start-hint.ps1` cubre 1455, 2 y 3.
+  - Extracción limpia con `Payload.Extract`: `artifacts/extract-v112-final`, 31 archivos
+    (30 + `.payload`), 141.739.221 bytes, marcador `2`, hashes idénticos al zip;
+    `victory.exe` `60DC3819CC508102C46570D575651ED4014CAAF4E90509FE15989120CB3D3EB0`,
+    `Foxhound.exe` `67F7BD86701A588FD7DF55D333B9CB48776DAD85FB20CBC9618BA40C435E291A`
+    y perfil `921A8B44C1199099853BA724A25E4D96983AC4C412DD47C924D0FDDA708550BA`.
+  - Demo: `artifacts/release-v112/demo` (inicio, equipo y juego) con el pie `v1.0.12`.
 
 ### Siguiente
-0. v1.0.11 publicada: tag `v1.0.11`, release y asset descargado de GitHub con tamaño, SHA-256,
-   versión `1.0.11.0`, extracción limpia y arranque en modo demo verificados (ver Evidencia).
+0. Publicar v1.0.12: tag, release y asset; verificar tamaño, SHA-256, versión `1.0.12.0`,
+   extracción limpia y demo desde el asset descargado. Después, anotar la evidencia aquí.
 1. Si consigues el perfil 0.8.3.5, cárgalo en **Perfil → Elegir otros archivos** antes de
    medir: corrige el tamaño del HUD y añade la lista de pipelines. Sin él, el mundo es 1:1
    pero el HUD se ve algo más grande. El procedimiento completo (page file gestionado,

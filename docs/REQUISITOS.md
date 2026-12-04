@@ -7,11 +7,11 @@ resume lo que necesita el equipo para que el launcher pueda dejar el juego listo
 
 | Componente | Valor | Nota |
 |---|---|---|
-| CPU | Ryzen 7 9800X3D (x64 con AVX-512) | El `victory.exe` de la v1.0.7 a la v1.0.11 está compilado para Zen 5 y usa AVX-512. En otro CPU, usa la v1.0.4 (genérica). |
+| CPU | Ryzen 7 9800X3D (x64 con AVX-512) | El `victory.exe` de la v1.0.7 a la v1.0.12 está compilado para Zen 5 y usa AVX-512. En otro CPU, usa la v1.0.4 (genérica). |
 | GPU | NVIDIA RTX 5070 12 GB | Necesita Shader Model 6.6 y mesh shaders. |
 | RAM | **16 GB** | Objetivo del proyecto. Foxhound recomienda 32 GB; el launcher compensa con archivo físico y tiles. |
 | Page file | **Gestionado por Windows** (sin tamaño fijo) | Windows lo amplía solo si el juego lo pide; no se reservan 40 GB. La reserva de 4 GB + tiles es un fallback. |
-| Almacenamiento | Juego + 16 GB libres | Caché de shaders (~10 GB según Foxhound) y archivo de páginas físicas (~6 GB). En una **BX500 SATA sin DRAM**, el page file gestionado evita reservar y paginar decenas de GB contra la unidad. El launcher avisa antes de preparar si la unidad de la caché no llega a 16 GiB y ofrece elegir otra. |
+| Almacenamiento | Juego + 20 GB libres | Caché de shaders (~10 GB según Foxhound) y archivo de páginas físicas (6,1 GiB reservados enteros), más margen para preparar. En una **BX500 SATA sin DRAM**, el page file gestionado evita reservar y paginar decenas de GB contra la unidad. El launcher avisa antes de preparar si la unidad de la caché no llega a 20 GiB y ofrece elegir otra. |
 | Sistema | Windows 11 x64 | Windows 10 22H2 también, con el D3D12 incluido. |
 
 El diseño no exige ampliar a 32 GB, pero conviene saber lo que pasa: Foxhound retiene entre
@@ -35,6 +35,10 @@ Foxhound (allocators, uploads) sigue contando; si el juego se cerrara con `Faile
 - **Perfil 0.8.3** (`profile.toml` + `bcpack-tables.bin`), incluido y validado para la build
   1.0.2.1.
 - **D3D12Core.dll**, incluido para Windows 10. En Windows 11 se usa el runtime del sistema.
+- **Visual C++ 2015-2022 x64**, si Windows no lo trae o es más viejo: `victory.exe` importa
+  `VCRUNTIME140.dll` y `VCRUNTIME140_1.dll`, y el ejecutable del juego más varias DLL del
+  título importan `MSVCP140.dll`. El launcher las copia de la carpeta del juego; si no están
+  allí, pide el redistribuible oficial.
 - **Driver NVIDIA 570 o superior** para RTX 50.
 
 ## Juego
@@ -118,7 +122,7 @@ sostenida, usa el de 1080p.
 2. `game_scarlett_master.exe`, `MicrosoftGame.Config`, número de `.rpf` y tamaño.
 3. Foxhound, `victory.exe`, Streamline, perfil y tablas.
 4. Page file y memoria comprometible: RAM + lo que puede crecer el page file, menos 8 GB de
-   reserva de disco y los 16 GB de caché cuando comparten volumen.
+   reserva de disco y los 20 GB de caché cuando comparten volumen.
 5. Escritura de `launcher.ini` con el preset elegido y sonda real de escritura del archivo
    físico (si falla, se desactiva también para `--prepare`).
 6. Perfil contra el ejecutable real y grupos necesarios para el preset.

@@ -57,9 +57,11 @@ namespace Flamingo64
             }
         }
 
-        // El archivo de páginas físicas de victory pide ~6 GB y la preparación de
-        // shaders varios GB más; Foxhound documenta ~10 GB solo para sus cachés.
-        const double CacheMinFreeGb = 16.0;
+        // La caché de shaders puede ocupar ~10 GB (Foxhound), el archivo de
+        // páginas físicas reserva 6,1 GiB enteros (xmem.rs, FileAllocationInfo)
+        // y la preparación necesita varios GB más. 16 GB dejaba el archivo
+        // físico sin margen; se piden 20 GB (solo es un aviso, no un bloqueo).
+        const double CacheMinFreeGb = 20.0;
 
         Brush _accent, _accentSoft, _teal, _tealSoft, _amber, _amberSoft, _red, _redSoft, _blue, _text, _muted, _dim, _border;
         bool _demoFox = true, _demoStream = true, _demoProfile = true;
@@ -880,6 +882,16 @@ namespace Flamingo64
         async Task<bool> EnsureProfileAsync()
         {
             if (_demo || _game == null || !_game.Valid || !File.Exists(Paths.VictoryExe)) return true;
+            // Antes de la sonda del perfil: victory.exe no arranca sin el runtime
+            // de Visual C++, y Windows no lo trae de serie.
+            try { Components.EnsureVcRuntime(_game); }
+            catch (Exception ex)
+            {
+                Log.Error("Runtime VC++: " + ex);
+                MessageBox.Show(this, ex.Message, "Falta Visual C++ 2015-2022 x64",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+            }
             string stamp = Components.ProfileCheckStamp(_settings, _game);
             if (_profileCheck != null && _profileStamp == stamp) return true;
             Components.ProfileCheck c = await Task.Run(delegate
@@ -988,8 +1000,9 @@ namespace Flamingo64
                     : "Solo quedan " + free.ToString("0.#", CultureInfo.InvariantCulture) + " GB libres.";
                 MessageBoxResult r = MessageBox.Show(this,
                     "La caché de shaders y de memoria temporal está en:\n" + dir + "\n\n" + state + "\n\n" +
-                    "El juego reserva hasta ~6 GB para su memoria temporal y la preparación de shaders necesita varios GB más. " +
-                    "Si el disco se llena, la preparación puede fallar o el juego perderá velocidad.\n\n" +
+                    "La caché de shaders puede ocupar ~10 GB, el archivo de memoria temporal reserva 6,1 GiB " +
+                    "enteros al arrancar y la preparación necesita varios GB más. Si el disco se llena, el " +
+                    "archivo físico no se puede crear y el juego puede fallar al reservar memoria.\n\n" +
                     "¿Elegir otra carpeta con más espacio? (No = continuar así)",
                     "Espacio para la caché", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
                 if (r == MessageBoxResult.Cancel || r == MessageBoxResult.None) return false;
@@ -1304,6 +1317,10 @@ namespace Flamingo64
         {
             Win32Exception win32 = ex as Win32Exception;
             if (win32 == null || win32.NativeErrorCode <= 0) return "";
+            // 2/3: el archivo no está. En una instalación ya extraída lo más
+            // probable es el antivirus; Process.Start no da esa pista.
+            if (win32.NativeErrorCode == 2 || win32.NativeErrorCode == 3)
+                return "No encuentro victory.exe en " + Paths.Foxhound + ". Si estaba instalado, puede que el antivirus lo haya puesto en cuarentena: añade una exclusión para %LOCALAPPDATA%\\Flamingo64 y pulsa Reinstalar componentes.";
             return CrashHint(win32.NativeErrorCode);
         }
 
@@ -1586,7 +1603,7 @@ namespace Flamingo64
             ShowOverlay("Descargando D3D12", "victory.exe get-d3d12 está trayendo el Agility SDK de Microsoft.", false);
             try
             {
-                await Task.Run(delegate { Components.InstallD3D12(); });
+                await Task.Run(delegate { Components.InstallD3D12(_game); });
                 FinishOverlay("D3D12 instalado", "El runtime moderno está en " + Paths.D3D12, true);
                 await Task.Delay(800);
                 HideOverlay();

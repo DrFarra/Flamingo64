@@ -1196,6 +1196,120 @@ namespace Flamingo64
         }
         public static bool D3D12Ready { get { return File.Exists(Path.Combine(Paths.D3D12, "D3D12Core.dll")); } }
 
+        // victory.exe importa VCRUNTIME140.dll y VCRUNTIME140_1.dll; el propio
+        // game_scarlett_master.exe y varias DLL del título importan MSVCP140.dll.
+        // Windows no los trae de serie: si System32 no los tiene o los tiene más
+        // viejos, se copian de la carpeta del juego (que ya los incluye) junto a
+        // victory.exe. El
+        // loader de Foxhound resuelve los imports del título con
+        // LoadLibraryExW(..., 0), que busca en el directorio de victory.exe y
+        // en System32, no en la carpeta del juego.
+        public static void EnsureVcRuntime(GameInfo game)
+        {
+            EnsureVcRuntime(Paths.Foxhound,
+                Environment.GetFolderPath(Environment.SpecialFolder.System),
+                game != null ? game.Dir : null);
+        }
+
+        static void EnsureVcRuntime(string dest, string system, string game)
+        {
+            string[] names = new string[] { "VCRUNTIME140.dll", "VCRUNTIME140_1.dll", "MSVCP140.dll" };
+            List<string> missing = new List<string>();
+            foreach (string name in names)
+            {
+                string inDest = Path.Combine(dest, name);
+                string inSystem = string.IsNullOrEmpty(system) ? null : Path.Combine(system, name);
+                string inGame = string.IsNullOrEmpty(game) ? null : Path.Combine(game, name);
+                // Una copia interrumpida (0 bytes) taparía a System32 y haría
+                // fallar la carga: se descarta para que se vuelva a copiar.
+                try { if (File.Exists(inDest) && new FileInfo(inDest).Length == 0) File.Delete(inDest); } catch { }
+                bool hasDest = File.Exists(inDest);
+                bool hasSystem = inSystem != null && File.Exists(inSystem);
+                bool hasGame = inGame != null && File.Exists(inGame);
+                Version destV = FileVersion(inDest);
+                Version systemV = FileVersion(inSystem);
+                Version gameV = FileVersion(inGame);
+                // Una copia ya presente junto a victory.exe manda, salvo que no
+                // tenga versión o sea más vieja que la del juego.
+                if (hasDest && (gameV == null || (destV != null && destV >= gameV))) continue;
+                if (hasDest)
+                {
+                    // El directorio de victory.exe tiene prioridad sobre
+                    // System32: una copia vieja o ilegible se actualiza aunque
+                    // System32 sea más nuevo.
+                    try
+                    {
+                        Directory.CreateDirectory(dest);
+                        File.Copy(inGame, inDest, true);
+                        Log.Info("Runtime VC++: copiado " + name + " desde " + inGame);
+                    }
+                    catch (IOException e)
+                    {
+                        // Una copia a medias no debe quedarse como buena.
+                        try { if (File.Exists(inDest) && new FileInfo(inDest).Length == 0) File.Delete(inDest); } catch { }
+                        if (!File.Exists(inDest)) missing.Add(name);
+                        else Log.Warn("Runtime VC++: no se pudo actualizar " + name + ": " + e.Message);
+                    }
+                    catch (Exception e)
+                    {
+                        missing.Add(name);
+                        Log.Warn("Runtime VC++: no se pudo copiar " + name + ": " + e.Message);
+                    }
+                    continue;
+                }
+                // La del juego es la que se probó con esta build: se copia si
+                // System32 no la tiene o si la suya es más antigua (VC++ 2015
+                // 14.0 junto a la 14.29 del paquete rompe los símbolos).
+                bool gameNewer = hasGame && gameV != null && (systemV == null || gameV > systemV);
+                if (gameNewer || (!hasSystem && hasGame))
+                {
+                    try
+                    {
+                        Directory.CreateDirectory(dest);
+                        File.Copy(inGame, inDest, true);
+                        Log.Info("Runtime VC++: copiado " + name + " desde " + inGame);
+                    }
+                    catch (IOException)
+                    {
+                        try { if (File.Exists(inDest) && new FileInfo(inDest).Length == 0) File.Delete(inDest); } catch { }
+                        if (!File.Exists(inDest)) missing.Add(name);
+                    }
+                    catch (Exception e)
+                    {
+                        missing.Add(name);
+                        Log.Warn("Runtime VC++: no se pudo copiar " + name + ": " + e.Message);
+                    }
+                    continue;
+                }
+                if (hasSystem) continue;
+                missing.Add(name);
+            }
+            if (missing.Count == 0) return;
+            throw new InvalidOperationException(
+                "Falta el runtime de Visual C++ 2015-2022 x64 (" + string.Join(", ", missing.ToArray()) + "). " +
+                "Sin él no arrancan victory.exe ni el juego.\n\n" +
+                "Instálalo desde https://aka.ms/vs/17/release/vc_redist.x64.exe y vuelve a intentarlo. " +
+                "Si el juego ya está instalado, también puedes copiar esas DLL desde su carpeta a:\n" + dest);
+        }
+
+        // Versión de archivo, o null si no se puede leer (archivo ausente, sin
+        // recursos de versión o bloqueado). Sirve para no pisar una copia buena
+        // con una más vieja.
+        static Version FileVersion(string path)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
+            try
+            {
+                FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
+                // FileVersion puede venir como "14.29.30157.0 built by: cloudtest":
+                // las partes numéricas son las fiables.
+                if (string.IsNullOrEmpty(info.FileVersion)) return null;
+                return new Version(info.FileMajorPart, info.FileMinorPart,
+                    info.FileBuildPart, info.FilePrivatePart);
+            }
+            catch { return null; }
+        }
+
         // Respuesta de `victory.exe title-profile status "<exe>"`: el mismo formato
         // que imprime Foxhound 0.8.3.5 (PROFILE loaded/not-loaded/refused).
         public class ProfileCheck
@@ -1271,6 +1385,7 @@ namespace Flamingo64
             int code = -1;
             try
             {
+                EnsureVcRuntime(game);
                 code = ProcessRunner.Run(Paths.VictoryExe,
                     "title-profile status \"" + game.Exe + "\"", Paths.Foxhound, env,
                     delegate(string line)
@@ -1444,9 +1559,10 @@ namespace Flamingo64
             return null;
         }
 
-        public static void InstallD3D12()
+        public static void InstallD3D12(GameInfo game)
         {
             if (!File.Exists(Paths.VictoryExe)) throw new InvalidOperationException("Falta victory.exe.");
+            EnsureVcRuntime(game);
             ProcessStartInfo psi = new ProcessStartInfo(Paths.VictoryExe, "get-d3d12");
             psi.WorkingDirectory = Paths.Foxhound;
             psi.UseShellExecute = false;

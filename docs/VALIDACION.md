@@ -29,7 +29,7 @@
 
 ## Antes de empezar
 
-- Launcher **v1.0.11** o posterior.
+- Launcher **v1.0.12** o posterior.
 - Driver NVIDIA **570 o superior**.
 - Juego build **1.0.2.1** completo, en SSD.
 - Perfil **0.8.3.5** si lo tienes: **Perfil → Elegir otros archivos** y elige `profile.toml`
@@ -47,10 +47,13 @@
    abierto», sin extraer ni escribir ajustes dos veces.
 3. Pulsa **Preparar y jugar**. Antes de la preparación debe comprobar el perfil; si todo está
    bien, no muestra ningún aviso y el registro contiene una línea `PROFILE loaded ...` con
-   `tables=ok`, `bcpack=ok` y sin `exe=differs`.
+   `tables=ok`, `bcpack=ok` y sin `exe=differs`. En un Windows recién instalado, comprueba
+   que `%LOCALAPPDATA%\Flamingo64\Foxhound` tiene `vcruntime140.dll`,
+   `vcruntime140_1.dll` y `msvcp140.dll`, o que ya existen en `C:\Windows\System32`; el
+   registro muestra `Runtime VC++: copiado ...` si el launcher tuvo que traerlas del juego.
 4. Si el perfil no trae los grupos del preset, debe ofrecer **Series S 1080p**. Prueba las
    tres respuestas (Sí, No, Cancelar) al menos una vez.
-5. Mira **Equipo → Memoria**: el launcher descuenta 8 GB de reserva de disco y 16 GB de caché
+5. Mira **Equipo → Memoria**: el launcher descuenta 8 GB de reserva de disco y 20 GB de caché
    cuando el page file y la caché comparten unidad. Anota el valor que muestra.
 6. Cierra el launcher mientras el juego está abierto: debe ofrecer minimizarse y seguir
    jugando. No debe dejar el juego con la salida redirigida a un proceso muerto. Con el

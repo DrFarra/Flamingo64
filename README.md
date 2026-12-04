@@ -20,7 +20,7 @@ runtime incluido, configura la memoria, prepara los shaders y lanza GTA VI.
 | GPU | NVIDIA RTX 5070 12 GB |
 | RAM | **16 GB** |
 | Sistema | Windows 11 x64 |
-| Almacenamiento | SSD con el juego + 16 GB libres (Crucial BX500 SATA en el PC objetivo) |
+| Almacenamiento | SSD con el juego + 20 GB libres (Crucial BX500 SATA en el PC objetivo) |
 | Page file | **Gestionado por Windows** (sin tamaño fijo, sin 40 GB); 4 GB + tiles solo como reserva |
 
 El launcher está pensado para **16 GB**, no para 32. Foxhound retiene entre 22 y 27 GB y una
@@ -57,11 +57,14 @@ otra partida, preparar shaders o cambiar el page file mientras el juego está ab
 traduce los errores más comunes (1455, `device removed`, `out of memory`) a una acción
 concreta. La v1.0.11 aplica esa misma pista cuando Windows ni siquiera puede crear el
 proceso de `victory.exe` por falta de memoria comprometible (error 1455 al iniciar).
+La v1.0.12 copia `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll` y `MSVCP140.dll` de la carpeta
+del juego si Windows no las trae o son más viejas, para que `victory.exe` y el juego
+arranquen en un Windows recién instalado.
 
 ## Descarga y uso
 
 1. Entra en [Releases](https://github.com/DrFarra/Flamingo64/releases/latest) y descarga
-   `Flamingo64.exe` (**v1.0.11** o posterior). De la v1.0.7 a la v1.0.11 se usa un `victory.exe`
+   `Flamingo64.exe` (**v1.0.12** o posterior). De la v1.0.7 a la v1.0.12 se usa un `victory.exe`
    compilado para Zen 5 (AVX-512); si cambias de CPU, usa la v1.0.4, que es genérica.
 2. Ejecútalo. Al no estar firmado, Windows puede mostrar SmartScreen:
    **Más información → Ejecutar de todas formas**.
@@ -171,10 +174,15 @@ le das permiso, el page file de Windows.
   si Windows lo tiene desactivado, el launcher ofrece activarlo. Foxhound recomienda 32 GB;
   con 16 GB puede haber paginación, pero ya no hace falta reservar 40 GB. El launcher avisa
   si el page file está en un HDD.
-- **Espacio:** el juego más unos 16 GB libres para la caché y el archivo de páginas físicas
-  (Foxhound documenta ~10 GB de caché; el archivo físico pide hasta ~6 GB). Si la unidad de
-  la caché no llega, el launcher avisa antes de preparar y ofrece elegir otra carpeta. No se
-  reservan 40 GB de page file.
+- **Espacio:** el juego más unos 20 GB libres para la caché y el archivo de páginas físicas
+  (Foxhound documenta ~10 GB de caché; el archivo físico reserva 6,1 GiB enteros y hay que
+  dejar margen para la preparación). Si la unidad de la caché no llega, el launcher avisa
+  antes de preparar y ofrece elegir otra carpeta. No se reservan 40 GB de page file.
+- **Visual C++ 2015-2022 x64:** `victory.exe` usa `VCRUNTIME140.dll` y
+  `VCRUNTIME140_1.dll`; el ejecutable del juego y varias de sus DLL usan `MSVCP140.dll`.
+  Si Windows no los tiene o su versión es más vieja que la del juego, el launcher los copia
+  de la carpeta del juego (que ya los incluye); si tampoco están allí, pide instalar el
+  redistribuible oficial antes de arrancar.
 - **Windows 10:** el launcher incluye `D3D12Core.dll`; en Windows 11 se usa el runtime del
   sistema.
 
@@ -210,6 +218,8 @@ cierre ni un congelamiento; el launcher muestra el progreso y el registro.
 | Primer arranque muy lento | Shaders sin traducir | Espera; solo pasa la primera vez. |
 | DLSS no aparece | Streamline no instalado | Reinstala componentes; el preset nativo no lo necesita. |
 | El juego no arranca | Falta la carpeta o la build no es 1.0.2.1 | Revisa **Juego** y **Registro**. |
+| "Falta el runtime de Visual C++ 2015-2022 x64" | Windows sin el redistribuible y el juego sin esas DLL | Instala `https://aka.ms/vs/17/release/vc_redist.x64.exe` o reinstala los componentes desde una carpeta de juego completa. |
+| `victory.exe` desaparece o no se encuentra | Antivirus lo puso en cuarentena | Añade una exclusión para `%LOCALAPPDATA%\Flamingo64` y pulsa **Reinstalar componentes**. |
 | "El perfil no puede aplicar todo el preset" | Perfil de otra copia o sin grupos 1440p/DLSS/30 fps | Acepta **Series S 1080p** o carga el perfil 0.8.3.5 en **Perfil**. |
 | "Flamingo64 ya está abierto" | Dos instancias del launcher | Usa la ventana que ya está abierta; la segunda se cierra sola. |
 
