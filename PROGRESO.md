@@ -190,7 +190,7 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
     `test-start-hint.ps1`).
   - Demo: `artifacts/demo-v111` (inicio, equipo y juego) con el pie `v1.0.11`; demo desde
     el asset en `artifacts/release-v111/demo-asset/home.png`, idéntico al de `dist`.
-- **v1.0.12** (en curso de publicación): runtime de Visual C++ y margen de disco.
+- **v1.0.12** (publicada): runtime de Visual C++ y margen de disco.
   - `EnsureVcRuntime` comprueba `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll` y `MSVCP140.dll`
     antes de la sonda del perfil, de `--prepare` y de instalar D3D12. Si faltan en
     `System32` o son más viejos que los del juego, los copia de la carpeta del juego; si no
@@ -219,10 +219,14 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
     `Foxhound.exe` `67F7BD86701A588FD7DF55D333B9CB48776DAD85FB20CBC9618BA40C435E291A`
     y perfil `921A8B44C1199099853BA724A25E4D96983AC4C412DD47C924D0FDDA708550BA`.
   - Demo: `artifacts/release-v112/demo` (inicio, equipo y juego) con el pie `v1.0.12`.
+  - Release: tag `v1.0.12` sobre `e8c3fce`, publicada en
+    https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.12. Asset descargado de GitHub:
+    68.687.872 bytes, versión `1.0.12.0`, SHA-256
+    `50E3F1C56248A9B843300F605A8E1C382914AB17CDE4B2C77DFCB71A6A95966C`; extracción
+    limpia desde el asset en `artifacts/extract-v112-final` y demo
+    `artifacts/release-v112/demo-asset` idéntica a la de `dist` (mismos SHA-256).
 
 ### Siguiente
-0. Publicar v1.0.12: tag, release y asset; verificar tamaño, SHA-256, versión `1.0.12.0`,
-   extracción limpia y demo desde el asset descargado. Después, anotar la evidencia aquí.
 1. Si consigues el perfil 0.8.3.5, cárgalo en **Perfil → Elegir otros archivos** antes de
    medir: corrige el tamaño del HUD y añade la lista de pipelines. Sin él, el mundo es 1:1
    pero el HUD se ve algo más grande. El procedimiento completo (page file gestionado,
