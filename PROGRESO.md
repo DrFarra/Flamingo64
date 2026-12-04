@@ -188,7 +188,8 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
     versión `1.0.11.0`.
   - Pruebas: las seis de artefacto en verde (las cinco anteriores más
     `test-start-hint.ps1`).
-  - Demo: `artifacts/demo-v111` (inicio, equipo y juego) con el pie `v1.0.11`.
+  - Demo: `artifacts/demo-v111` (inicio, equipo y juego) con el pie `v1.0.11`; demo desde
+    el asset en `artifacts/release-v111/demo-asset/home.png`, idéntico al de `dist`.
 
 ### Siguiente
 0. v1.0.11 publicada: tag `v1.0.11`, release y asset descargado de GitHub con tamaño, SHA-256,
@@ -325,6 +326,15 @@ Get-ChildItem .\artifacts\test-*.ps1 | ForEach-Object {
   asset descargado (`artifacts/release-v110/release-demo-asset.png`, SHA-256
   `D35461D8421E3DDD3A438B70F1AD0CFFA12C9B965DC0ABD75F6C351CD64F0F35`, idéntico al demo
   de `dist`; el OCR del pie lee «v 1.0.1C · por DrFarra» por el tamaño de la fuente).
+- **v1.0.11**: asset de 68.684.800 bytes, SHA-256
+  `014B18982BE169DB8B85DDBBC64D0083ADAB920F74F436D08ACA84CC4D1B8287`, descargado de
+  GitHub con el mismo tamaño, versión 1.0.11.0 y hash; extracción limpia en
+  `artifacts/extract-v111-release` (33 archivos totales, 141.739.806 bytes; 31 de payload,
+  141.739.222 bytes; `.payload` = 2; sin carpeta `development`; mismos hashes de
+  `victory.exe`, `Foxhound.exe`, perfil y tablas que v1.0.9/v1.0.10) y arranque en modo demo
+  desde el asset descargado (`artifacts/release-v111/demo-asset/home.png`, SHA-256
+  `9184529DE392F61144BA1543837361BAAF47C2034F0499B43AF4F4E0471C54E2`, idéntico al demo
+  de `dist`).
 - Launcher **v1.0.8**: extracción limpia en `artifacts/extract-v108-final`: 31 archivos
   (30 + marcador), 141.739.222 bytes, `.payload` = 2, mismos hashes que v1.0.7
   (`victory.exe` `60DC3819…3D3EB0`).
