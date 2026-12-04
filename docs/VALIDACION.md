@@ -26,11 +26,11 @@
 
 ## Antes de empezar
 
-- Launcher **v1.0.7** o posterior.
+- Launcher **v1.0.8** o posterior.
 - Driver NVIDIA **570 o superior**.
 - Juego build **1.0.2.1** completo, en SSD.
-- Perfil **0.8.3.5** si lo tienes: **Perfil → Añadir** y elige `profile.toml` junto a
-  `bcpack-tables.bin` y `pipelines.bin`. Sin ese perfil, el HUD a 1440p puede salir grande.
+- Perfil **0.8.3.5** si lo tienes: **Perfil → Elegir otros archivos** y elige `profile.toml`
+  junto a `bcpack-tables.bin` y `pipelines.bin`. Sin ese perfil, el HUD a 1440p puede salir grande.
 - Cierra navegador, Discord y overlays. El layer avisa de paginación con poca RAM libre.
 - **No cambies el page file**: en Windows 11 lo normal es que ya esté gestionado
   automáticamente. El launcher lo detecta y no pide nada.

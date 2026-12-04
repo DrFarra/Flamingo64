@@ -20,7 +20,7 @@ runtime incluido, configura la memoria, prepara los shaders y lanza GTA VI.
 | GPU | NVIDIA RTX 5070 12 GB |
 | RAM | **16 GB** |
 | Sistema | Windows 11 x64 |
-| Almacenamiento | SSD con el juego + 8 GB libres (Crucial BX500 SATA en el PC objetivo) |
+| Almacenamiento | SSD con el juego + 10 GB libres (Crucial BX500 SATA en el PC objetivo) |
 | Page file | **Gestionado por Windows** (sin tamaño fijo, sin 40 GB); 4 GB + tiles solo como reserva |
 
 El launcher está pensado para **16 GB**, no para 32. Foxhound retiene entre 22 y 27 GB y una
@@ -46,13 +46,14 @@ mantienen el uso real bajo. La v1.0.5 preasigna el archivo físico, desactiva su
 NTFS, lo excluye del indexador y agrupa las lecturas en bloques de hasta 1 MiB
 (`docs/MEMORIA.md`). La v1.0.6 corrigió que los switches de memoria no llegaban a
 `victory.exe` y que el modo 4 GB podía arrancar sin tiles. La v1.0.7 quita la Fase A de
-40 GB y el aviso de 52 GB.
+40 GB y el aviso de 52 GB. La v1.0.8 fija el perfil incluido frente a perfiles viejos
+instalados, detecta cambios de perfil o tablas y avisa si a la caché le faltan 10 GB.
 
 ## Descarga y uso
 
 1. Entra en [Releases](https://github.com/DrFarra/Flamingo64/releases/latest) y descarga
-   `Flamingo64.exe` (**v1.0.7** o posterior). La v1.0.7 usa un `victory.exe` compilado para
-   Zen 5 (AVX-512); si cambias de CPU, usa la v1.0.4, que es genérica.
+   `Flamingo64.exe` (**v1.0.8** o posterior). La v1.0.7 y la v1.0.8 usan un `victory.exe`
+   compilado para Zen 5 (AVX-512); si cambias de CPU, usa la v1.0.4, que es genérica.
 2. Ejecútalo. Al no estar firmado, Windows puede mostrar SmartScreen:
    **Más información → Ejecutar de todas formas**.
 3. Pulsa **Examinar** y elige la carpeta que contiene `game_scarlett_master.exe` y los `.rpf`.
@@ -62,6 +63,8 @@ NTFS, lo excluye del indexador y agrupa las lecturas en bloques de hasta 1 MiB
      dejarlo **gestionado por Windows** (sin tamaño fijo y sin 40 GB). Solo entonces pide
      permisos de administrador y un reinicio. En el caso normal no hay que tocar nada.
    - La primera preparación de shaders puede tardar entre 10 y 40 minutos.
+   - Si actualizas desde una versión anterior, la primera vez puede volver a preparar los
+     shaders (una sola vez) para asegurar que usa el perfil incluido.
    - Cuando termina, el juego arranca con el preset elegido. El launcher ejecuta
      `victory.exe` directamente, sin la ventana de 52 GB de Foxhound.
 5. Los siguientes arranques son rápidos: abre el launcher y pulsa **Preparar y jugar**.
@@ -115,7 +118,10 @@ en su Discord (<https://discord.gg/MTtk4eYgBS>).
 
 Si lo consigues, copia sus tres archivos (`profile.toml`, `bcpack-tables.bin` y `pipelines.bin`)
 en `%LOCALAPPDATA%\Flamingo64\Foxhound` o cárgalo desde **Perfil → Elegir otros archivos**. El
-launcher respeta los archivos que ya existen y no los sobrescribe. Sin ese perfil, el mundo
+launcher respeta los archivos que ya existen, no los sobrescribe al reparar componentes y fija
+la carpeta del perfil para que un perfil viejo instalado en `%LOCALAPPDATA%\foxhound\profiles`
+no pueda ganar al incluido. Si cambias el perfil, las tablas o la lista de pipelines, detecta
+el cambio y vuelve a preparar los shaders en el siguiente arranque. Sin ese perfil, el mundo
 sigue siendo 1:1, pero el HUD se ve algo más grande.
 
 ### Cómo medir los FPS
@@ -154,8 +160,10 @@ le das permiso, el page file de Windows.
   si Windows lo tiene desactivado, el launcher ofrece activarlo. Foxhound recomienda 32 GB;
   con 16 GB puede haber paginación, pero ya no hace falta reservar 40 GB. El launcher avisa
   si el page file está en un HDD.
-- **Espacio:** el juego más unos 8 GB libres para la caché y el archivo de páginas físicas.
-  No se reservan 40 GB de page file.
+- **Espacio:** el juego más unos 10 GB libres para la caché y el archivo de páginas físicas
+  (el archivo físico pide hasta ~6 GB y la preparación varios GB más). Si la unidad de la
+  caché no llega, el launcher avisa antes de preparar y ofrece elegir otra carpeta. No se
+  reservan 40 GB de page file.
 - **Windows 10:** el launcher incluye `D3D12Core.dll`; en Windows 11 se usa el runtime del
   sistema.
 

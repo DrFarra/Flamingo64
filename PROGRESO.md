@@ -1,7 +1,7 @@
 # PROGRESO — Flamingo64 Launcher
 
 > Estado durable del proyecto. Actualizar al terminar cada sesión.
-> Última actualización: 2026-12-03 (v1.0.7)
+> Última actualización: 2026-12-03 (v1.0.8)
 
 ## Objetivo
 Publicar un único `Flamingo64.exe` que prepare y ejecute GTA VI build Xbox Series 1.0.2.1 en
@@ -39,7 +39,8 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
   `fps_counter=on/off` y `stats=on/off` en `launcher.ini` (probado).
 - El page file se elige preferentemente en SSD (`MSFT_PhysicalDisk.MediaType`); la página
   Equipo muestra si está en SSD o avisa si está en HDD. El archivo físico y la caché piden
-  8 GB libres en la unidad del launcher.
+  10 GiB libres en la unidad del launcher; si no llegan, el launcher avisa antes de preparar
+  y ofrece elegir otra carpeta.
 - **Laboratorio de memoria** (`tools/MemoryLab`): mide commit real de memoria privada,
   secciones de pagefile, secciones de archivo y ventanas por tiles. En 4 GiB: privada
   +4.084 MB, pagefile +4.107 MB, archivo −9 MB (ruido), tiles +15 MB con 271 MB de working
@@ -95,6 +96,23 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
     `%LOCALAPPDATA%\foxhound\controls.txt` si el jugador ya lo personalizó.
   - Las tiles se activan solas con 20 GB de RAM o menos; el mapa de memoria queda opt-in.
   - UI y textos sin referencias a 40 GB; el botón principal es **Usar page file de Windows**.
+- **v1.0.8** (en curso): perfil determinista, sello de fuentes de shaders y aviso de espacio.
+  - `VICTORY_TITLE_PROFILE_DIR` y `VICTORY_BCPACK_TABLES` se fijan a la carpeta del launcher
+    en el entorno directo y en `--prepare`; `OwnedExtra` impide que un `extra` viejo o manual
+    los pise. Así el perfil incluido gana a un perfil antiguo instalado en
+    `%LOCALAPPDATA%\foxhound\profiles`.
+  - El sello de preparación incluye el SHA-256 de `profile.toml`, `bcpack-tables.bin` y
+    `pipelines.bin`, más el marcador del payload. Cambiar cualquiera invalida `Prepared` al
+    cargar y al guardar, sin esperar a otro arranque.
+  - La extracción de componentes conserva un `profile.toml`, `bcpack-tables.bin` o
+    `pipelines.bin` que ya existan (perfil 0.8.3.5 del jugador) y guarda los ajustes después
+    de extraer, tanto al reparar como en la extracción inicial, para invalidar la preparación
+    si el payload cambió.
+  - Preflight de 10 GiB libres en la unidad de la caché antes de preparar o jugar: avisa,
+    permite elegir otra carpeta o continuar, y cancela el arranque si se cierra el diálogo.
+    La ruta de caché muestra el espacio libre y los diagnósticos lo incluyen.
+  - Pruebas: `test-direct-env.ps1`, `test-extra-config.ps1`, `test-profile-stamp.ps1` y
+    `test-payload-preserve.ps1` en verde.
 
 ### Siguiente
 0. Si consigues el perfil 0.8.3.5, cárgalo en **Perfil → Elegir otros archivos** antes de
@@ -160,22 +178,24 @@ Start-Process .\dist\Flamingo64.exe
 - El payload se extrae en `%LOCALAPPDATA%\Flamingo64` (override: `FLAMINGO64_HOME`).
 - La v1.0.5 compiló `victory.exe` con `--profile dist` (LTO fat y `codegen-units=1`) y
   `target-cpu=znver5`. El perfil `release` normal no lleva LTO; usarlo dejaba rendimiento
-  sobre la mesa. La v1.0.7 reutiliza ese mismo binario. Exige AVX-512 (el 9800X3D lo tiene).
+  sobre la mesa. Las v1.0.7 y v1.0.8 reutilizan ese mismo binario. Exige AVX-512 (el 9800X3D
+  lo tiene).
 - Los tres cambios de E/S del archivo físico (preasignación, sin compresión, no indexado y
   prefetch de hasta 1 MiB) están documentados en `docs/PARCHE-VICTORY.md`, porque el fuente
   de Foxhound vive fuera del repo.
 
 ## Evidencia de verificación
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
-- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.7.
-- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.6.
+- Release actual: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.8.
+- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.7.
+- Release v1.0.6: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.6.
 - Release v1.0.5: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.5.
 - Release v1.0.4: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.4.
 - Release v1.0.3: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.3.
 - Release v1.0.2: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.2.
 - Release v1.0.1: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.1.
 - Release v1.0.0: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
-- `dist/Flamingo64.exe`: 68.660.736 bytes con payload embebido, versión 1.0.7.0.
+- `dist/Flamingo64.exe`: 68.663.296 bytes con payload embebido, versión 1.0.8.0.
 - **v1.0.5**: asset de 68.644.352 bytes, SHA-256
   `2AB9036EFF69AC3F05630217970883773A2A9F79E895855499C5329A94AAB6DE`, descargado de
   GitHub con el mismo tamaño, versión 1.0.5.0 y hash; arranca en modo demo
@@ -188,6 +208,9 @@ Start-Process .\dist\Flamingo64.exe
   `DE9A34BD82FCBD17AA878491CE6F4B4BFECB2F5B217249E3FD9392AE37E4C342`, descargado de
   GitHub con el mismo tamaño, versión 1.0.7.0 y hash; arranca en modo demo
   (`artifacts/release-v107/release-demo.png`).
+- Launcher **v1.0.8**: extracción limpia en `artifacts/extract-v108-final`: 31 archivos
+  (30 + marcador), 141.739.222 bytes, `.payload` = 2, mismos hashes que v1.0.7
+  (`victory.exe` `60DC3819…3D3EB0`).
 - Launcher **v1.0.7**: extracción limpia en `artifacts/extract-v107-release`: 31 archivos
   (30 + marcador), 141.739.222 bytes, `.payload` = 2, `victory.exe` `60DC3819…3D3EB0`,
   `Foxhound.exe` `67F7BD86…E291A` y perfil `921A8B44…550BA`.

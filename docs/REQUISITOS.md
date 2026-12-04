@@ -11,7 +11,7 @@ resume lo que necesita el equipo para que el launcher pueda dejar el juego listo
 | GPU | NVIDIA RTX 5070 12 GB | Necesita Shader Model 6.6 y mesh shaders. |
 | RAM | **16 GB** | Objetivo del proyecto. Foxhound recomienda 32 GB; el launcher compensa con archivo físico y tiles. |
 | Page file | **Gestionado por Windows** (sin tamaño fijo) | Windows lo amplía solo si el juego lo pide; no se reservan 40 GB. La reserva de 4 GB + tiles es un fallback. |
-| Almacenamiento | Juego + 8 GB libres | Caché de shaders, pipelines y archivo de páginas físicas. En una **BX500 SATA sin DRAM**, el page file gestionado evita reservar y paginar decenas de GB contra la unidad. |
+| Almacenamiento | Juego + 10 GB libres | Caché de shaders, pipelines y archivo de páginas físicas. En una **BX500 SATA sin DRAM**, el page file gestionado evita reservar y paginar decenas de GB contra la unidad. El launcher avisa antes de preparar si la unidad de la caché no llega a 10 GiB y ofrece elegir otra. |
 | Sistema | Windows 11 x64 | Windows 10 22H2 también, con el D3D12 incluido. |
 
 El diseño no exige ampliar a 32 GB, pero conviene saber lo que pasa: Foxhound retiene entre

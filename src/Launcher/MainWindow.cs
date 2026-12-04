@@ -44,6 +44,9 @@ namespace Flamingo64
         Process _gameProcess;
         RotateTransform _spin;
 
+        // El archivo de páginas físicas pide ~6 GB y la preparación varios GB más.
+        const double CacheMinFreeGb = 10.0;
+
         Brush _accent, _accentSoft, _teal, _tealSoft, _amber, _amberSoft, _red, _redSoft, _blue, _text, _muted, _dim, _border;
         bool _demoFox = true, _demoStream = true, _demoProfile = true;
 
@@ -267,6 +270,9 @@ namespace Flamingo64
                     FinishOverlay("Componentes instalados", "Foxhound, Streamline y el perfil están listos.", true);
                     await Task.Delay(900);
                     HideOverlay();
+                    // Si el paquete trae otro perfil o otro victory.exe, el sello de
+                    // preparación cambia y hay que volver a preparar ya en este arranque.
+                    _settings.Save();
                 }
                 await RefreshAllAsync(true);
                 if (string.IsNullOrEmpty(_settings.GameDir) || _game == null || !_game.Valid)
@@ -513,7 +519,12 @@ namespace Flamingo64
             else T("ProfileWarning").Visibility = Visibility.Collapsed;
 
             // Ajustes
-            T("CachePath").Text = _settings.EffectiveCacheDir;
+            double cacheFree = Disk.FreeGb(_settings.EffectiveCacheDir);
+            T("CachePath").Text = (cacheFree >= 0 ? cacheFree.ToString("0.#", CultureInfo.InvariantCulture) + " GB libres  ·  " :
+                Directory.Exists(_settings.EffectiveCacheDir) ? "" : "sin acceso  ·  ") + _settings.EffectiveCacheDir;
+            T("CachePath").Foreground = cacheFree < 0
+                ? (Directory.Exists(_settings.EffectiveCacheDir) ? _muted : _amber)
+                : (cacheFree >= CacheMinFreeGb ? _muted : _amber);
             T("SettingsNote").Text = "Guardado automáticamente · " + (_settings.Prepared ? "shaders preparados" : "shaders pendientes") + " · se aplican al siguiente arranque.";
             T("FooterRight").Text = _sys.WindowsName + "  ·  " + CleanGpu(_sys.GpuName) + "  ·  " + _sys.RamGb.ToString("0", CultureInfo.InvariantCulture) + " GB";
         }
@@ -727,6 +738,7 @@ namespace Flamingo64
                 if (!(await EnsureComponentsAsync())) return;
 
                 if (!(await EnsureMemoryAsync())) return;
+                if (!EnsureCache()) return;
 
                 WriteConfigSafe();
                 if (_settings.AutoPrepare && !_settings.Prepared)
@@ -783,6 +795,32 @@ namespace Flamingo64
             if (r != MessageBoxResult.Yes) return true;
             bool configured = await ConfigureManagedPageFileAsync();
             return !configured;
+        }
+
+        bool EnsureCache()
+        {
+            while (true)
+            {
+                string dir = _settings.EffectiveCacheDir;
+                double free = Disk.FreeGb(dir);
+                if (free >= CacheMinFreeGb) return true;
+                // Una carpeta de red existente no da espacio por DriveInfo: no se bloquea.
+                if (free < 0 && Directory.Exists(dir)) return true;
+                string state = free < 0
+                    ? "La carpeta no existe o el disco no está disponible."
+                    : "Solo quedan " + free.ToString("0.#", CultureInfo.InvariantCulture) + " GB libres.";
+                MessageBoxResult r = MessageBox.Show(this,
+                    "La caché de shaders y de memoria temporal está en:\n" + dir + "\n\n" + state + "\n\n" +
+                    "El juego reserva hasta ~6 GB para su memoria temporal y la preparación de shaders necesita varios GB más. " +
+                    "Si el disco se llena, la preparación puede fallar o el juego perderá velocidad.\n\n" +
+                    "¿Elegir otra carpeta con más espacio? (No = continuar así)",
+                    "Espacio para la caché", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+                if (r == MessageBoxResult.Cancel || r == MessageBoxResult.None) return false;
+                if (r != MessageBoxResult.Yes) return true;
+                string before = dir;
+                ChangeCache();
+                if (string.Equals(_settings.EffectiveCacheDir, before, StringComparison.OrdinalIgnoreCase)) return true;
+            }
         }
 
         async Task<bool> EnsureComponentsAsync()
@@ -848,6 +886,9 @@ namespace Flamingo64
                 await Task.Delay(700);
                 HideOverlay();
                 _game = GameInfo.Inspect(_settings.GameDir);
+                // Si la extracción trajo otro perfil, el sello de shaders cambia y
+                // la preparación queda pendiente ya en este mismo arranque.
+                _settings.Save();
                 UpdateUi();
                 return true;
             }
@@ -942,6 +983,7 @@ namespace Flamingo64
             {
                 WriteConfigSafe();
                 if (!(await EnsureMemoryAsync())) return;
+                if (!EnsureCache()) return;
                 await RunPrepareAsync();
             }
             finally
@@ -1542,12 +1584,21 @@ namespace Flamingo64
                 dlg.ShowNewFolderButton = true;
                 dlg.SelectedPath = _settings.EffectiveCacheDir;
                 if (dlg.ShowDialog() != WinForms.DialogResult.OK) return;
+                string before = _settings.EffectiveCacheDir;
                 _settings.CacheDir = dlg.SelectedPath;
+                bool changed = !string.Equals(before, _settings.EffectiveCacheDir, StringComparison.OrdinalIgnoreCase);
+                if (changed)
+                {
+                    // La caché nueva está vacía: sin esto, "shaders preparados"
+                    // seguiría marcado y el juego compilaría sobre la marcha.
+                    _settings.Prepared = false;
+                    _settings.PreparedStamp = "";
+                }
                 _settings.Save();
                 try { Directory.CreateDirectory(_settings.EffectiveCacheDir); } catch { }
                 UpdateUi();
                 WriteConfigSafe();
-                Toast("Caché movida. Se generará de nuevo en el próximo arranque.", true);
+                if (changed) Toast("Caché movida. Se generará de nuevo en el próximo arranque.", true);
             }
         }
 

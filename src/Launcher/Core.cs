@@ -64,6 +64,24 @@ namespace Flamingo64
         }
     }
 
+    public static class Disk
+    {
+        // Espacio libre del disco donde cae una carpeta, o -1 si no se puede saber.
+        public static double FreeGb(string dir)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(dir)) return -1;
+                string root = Path.GetPathRoot(Path.GetFullPath(dir));
+                if (string.IsNullOrEmpty(root)) return -1;
+                DriveInfo d = new DriveInfo(root);
+                if (!d.IsReady) return -1;
+                return d.AvailableFreeSpace / 1073741824.0;
+            }
+            catch { return -1; }
+        }
+    }
+
     public static class Log
     {
         static readonly object Gate = new object();
@@ -128,7 +146,13 @@ namespace Flamingo64
 
         public string ShaderStamp
         {
-            get { return "rt=off;water=light;ambient=0.8;tex=" + Textures; }
+            get
+            {
+                // El perfil decide cómo se traducen los shaders y el paquete puede traer
+                // otro victory.exe: si cambia cualquiera de los dos, hay que preparar otra vez.
+                return "rt=off;water=light;ambient=0.8;tex=" + Textures +
+                    ";sources=" + Components.ShaderSourcesHash + ";payload=" + Payload.Version;
+            }
         }
 
         public static LauncherSettings Load()
@@ -177,6 +201,10 @@ namespace Flamingo64
         {
             try
             {
+                // El perfil y las texturas deciden cómo se traducen los shaders. Si
+                // cambian, el sello deja de coincidir en este mismo arranque; no hay
+                // que esperar a recargar los ajustes para saber que hay que preparar.
+                if (Prepared && PreparedStamp != ShaderStamp) Prepared = false;
                 Paths.Ensure();
                 SortedDictionary<string, string> map = new SortedDictionary<string, string>(StringComparer.Ordinal);
                 map["game_dir"] = GameDir;
@@ -913,6 +941,14 @@ namespace Flamingo64
                     string root = Path.GetFullPath(Paths.Home).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
                     if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Ruta no segura en el paquete: " + entry.FullName);
+                    // Un perfil instalado a mano (por ejemplo el 0.8.3.5) manda: al
+                    // reparar componentes no se pisa. En una instalación nueva los
+                    // archivos no existen y se extrae el perfil incluido.
+                    if (File.Exists(target) && new FileInfo(target).Length > 0 &&
+                        (string.Equals(target, Paths.ProfileToml, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(target, Paths.BcpackTables, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(target, Paths.PipelinesBin, StringComparison.OrdinalIgnoreCase)))
+                        continue;
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
                     using (Stream input = entry.Open())
                     using (FileStream output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -961,6 +997,35 @@ namespace Flamingo64
         public static bool StreamlineReady { get { return File.Exists(Paths.Interposer) && File.Exists(Path.Combine(Paths.StreamlineX64, "nvngx_dlss.dll")); } }
         public static bool ProfileReady { get { return File.Exists(Paths.ProfileToml) && File.Exists(Paths.BcpackTables); } }
         public static bool PipelinesReady { get { return File.Exists(Paths.PipelinesBin); } }
+        static string FileSha256(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return "missing";
+                using (SHA256 sha = SHA256.Create())
+                using (FileStream f = File.OpenRead(path))
+                    return BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "");
+            }
+            catch { return "unreadable"; }
+        }
+
+        // Lo que decide cómo se preparan los shaders: el perfil, su tabla de BCPack
+        // y la lista de pipelines. Cualquiera de los tres puede cambiarlos.
+        public static string ShaderSourcesHash
+        {
+            get
+            {
+                try
+                {
+                    string sources = "profile=" + FileSha256(Paths.ProfileToml) +
+                        ";tables=" + FileSha256(Paths.BcpackTables) +
+                        ";pipelines=" + FileSha256(Paths.PipelinesBin);
+                    using (SHA256 sha = SHA256.Create())
+                        return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(sources))).Replace("-", "");
+                }
+                catch { return "unreadable"; }
+            }
+        }
         public static bool ProfileHasCanvas
         {
             get
@@ -1173,9 +1238,7 @@ namespace Flamingo64
                 string name = eq > 0 ? line.Substring(0, eq).Trim() : line;
                 if (!name.StartsWith("VICTORY_", StringComparison.OrdinalIgnoreCase)) name = "VICTORY_" + name;
                 name = name.ToUpperInvariant();
-                if (name == "VICTORY_FILE_PHYSICAL" || name == "VICTORY_FILE_PHYSICAL_DIR" ||
-                    name == "VICTORY_RESIDENCY_LIMITED" || name == "VICTORY_WINDOWS_TILED" ||
-                    name == "VICTORY_MEMORY_MAP") continue;
+                if (OwnedExtra.Contains(name)) continue;
                 extra.Add(line);
             }
             extra.Add("VICTORY_FILE_PHYSICAL=1");
@@ -1213,7 +1276,8 @@ namespace Flamingo64
 
         static readonly string[] OwnedExtra = {
             "VICTORY_FILE_PHYSICAL", "VICTORY_FILE_PHYSICAL_DIR",
-            "VICTORY_RESIDENCY_LIMITED", "VICTORY_WINDOWS_TILED", "VICTORY_MEMORY_MAP"
+            "VICTORY_RESIDENCY_LIMITED", "VICTORY_WINDOWS_TILED", "VICTORY_MEMORY_MAP",
+            "VICTORY_TITLE_PROFILE_DIR", "VICTORY_BCPACK_TABLES"
         };
 
         // Los mismos controles por defecto que Foxhound (gameinput.rs). Sin este
@@ -1268,6 +1332,11 @@ namespace Flamingo64
                 env[kv.Substring(0, eq)] = kv.Substring(eq + 1);
             }
             env["VICTORY_LAUNCHER_DIR"] = Paths.Foxhound;
+            // Foxhound busca el perfil primero en %LOCALAPPDATA%\foxhound\profiles y un
+            // perfil viejo instalado allí ganaría al incluido. Fijamos la carpeta del
+            // launcher para que --prepare y la partida usen siempre el mismo perfil.
+            if (File.Exists(Paths.ProfileToml)) env["VICTORY_TITLE_PROFILE_DIR"] = Paths.Foxhound;
+            if (File.Exists(Paths.BcpackTables)) env["VICTORY_BCPACK_TABLES"] = Paths.BcpackTables;
             env["VICTORY_GAME_DIR"] = game != null ? game.Dir : "";
             if (game != null && !string.IsNullOrEmpty(game.Exe)) env["VICTORY_TITLE_EXE"] = game.Exe;
             env["VICTORY_DISPLAY"] = "fullscreen";
@@ -1766,7 +1835,8 @@ namespace Flamingo64
             b.AppendLine("Streamline: " + (Components.StreamlineReady ? "OK " + Components.StreamlineVersion : "FALTA") + " · " + Paths.StreamlineX64);
             b.AppendLine("Perfil: " + (Components.ProfileReady ? "OK" : "FALTA") + " · " + Paths.ProfileToml);
             b.AppendLine("D3D12: " + (Components.D3D12Ready ? "OK" : "FALTA") + " · " + Paths.D3D12);
-            b.AppendLine("Caché: " + s.EffectiveCacheDir);
+            double cacheFree = Disk.FreeGb(s.EffectiveCacheDir);
+            b.AppendLine("Caché: " + s.EffectiveCacheDir + (cacheFree >= 0 ? " · " + cacheFree.ToString("0.#", CultureInfo.InvariantCulture) + " GB libres" : ""));
             b.AppendLine();
             b.AppendLine("== Ajustes ==");
             b.AppendLine("Preset: " + s.Preset + " · " + s.Resolution + " · DLSS " + s.Dlss + " · FPS " + s.Fps);
