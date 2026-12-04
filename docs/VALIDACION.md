@@ -29,7 +29,7 @@
 
 ## Antes de empezar
 
-- Launcher **v1.0.10** o posterior.
+- Launcher **v1.0.11** o posterior.
 - Driver NVIDIA **570 o superior**.
 - Juego build **1.0.2.1** completo, en SSD.
 - Perfil **0.8.3.5** si lo tienes: **Perfil → Elegir otros archivos** y elige `profile.toml`

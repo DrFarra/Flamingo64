@@ -1,7 +1,7 @@
 # PROGRESO — Flamingo64 Launcher
 
 > Estado durable del proyecto. Actualizar al terminar cada sesión.
-> Última actualización: 2026-12-03 (v1.0.10)
+> Última actualización: 2026-12-03 (v1.0.11)
 
 ## Objetivo
 Publicar un único `Flamingo64.exe` que prepare y ejecute GTA VI build Xbox Series 1.0.2.1 en
@@ -177,10 +177,22 @@ a 1080p queda como refugio si los 16 GB aprietan. La meta es superar 60 fps nati
   - Release v1.0.10 publicada con el asset verificado y extracción limpia
     (`artifacts/extract-v110-release`); demo desde el asset idéntica a la de `dist`
     (SHA-256 `D35461D8421E3DDD3A438B70F1AD0CFFA12C9B965DC0ABD75F6C351CD64F0F35`).
+- **v1.0.11** (publicada): el fallo al iniciar también da la pista de memoria.
+  - `LaunchGame` extrae `Win32Exception.NativeErrorCode` y lo pasa a `CrashHint`: si
+    `CreateProcess` falla con 1455 (sin memoria comprometible), el diálogo recomienda
+    cerrar apps, dejar el page file gestionado y reiniciar, en vez de un aviso genérico.
+  - `StartFailureHint` aísla la traducción y se prueba por reflexión con 1455, un error
+    nativo sin pista y una excepción sin código nativo.
+  - Build v1.0.11: 68.684.800 bytes, SHA-256
+    `014B18982BE169DB8B85DDBBC64D0083ADAB920F74F436D08ACA84CC4D1B8287`,
+    versión `1.0.11.0`.
+  - Pruebas: las seis de artefacto en verde (las cinco anteriores más
+    `test-start-hint.ps1`).
+  - Demo: `artifacts/demo-v111` (inicio, equipo y juego) con el pie `v1.0.11`.
 
 ### Siguiente
-0. v1.0.10 publicada: tag `v1.0.10`, release y asset descargado de GitHub con tamaño, SHA-256,
-   versión `1.0.10.0`, extracción limpia y arranque en modo demo verificados (ver Evidencia).
+0. v1.0.11 publicada: tag `v1.0.11`, release y asset descargado de GitHub con tamaño, SHA-256,
+   versión `1.0.11.0`, extracción limpia y arranque en modo demo verificados (ver Evidencia).
 1. Si consigues el perfil 0.8.3.5, cárgalo en **Perfil → Elegir otros archivos** antes de
    medir: corrige el tamaño del HUD y añade la lista de pipelines. Sin él, el mundo es 1:1
    pero el HUD se ve algo más grande. El procedimiento completo (page file gestionado,
@@ -266,8 +278,8 @@ Get-ChildItem .\artifacts\test-*.ps1 | ForEach-Object {
 
 ## Evidencia de verificación
 - Repositorio: https://github.com/DrFarra/Flamingo64 (privado).
-- Release actual (publicada): https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.10.
-- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.9.
+- Release actual (publicada): https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.11.
+- Release anterior: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.10.
 - Release v1.0.8: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.8.
 - Release v1.0.7: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.7.
 - Release v1.0.6: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.6.
@@ -277,8 +289,8 @@ Get-ChildItem .\artifacts\test-*.ps1 | ForEach-Object {
 - Release v1.0.2: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.2.
 - Release v1.0.1: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.1.
 - Release v1.0.0: https://github.com/DrFarra/Flamingo64/releases/tag/v1.0.0.
-- `dist/Flamingo64.exe`: 68.684.800 bytes con payload embebido, versión 1.0.10.0,
-  SHA-256 `CA394DD14D944196D3D67F7558AC9CC9D9CE8D8FFDD6FA1859B7D67719E2594F`.
+- `dist/Flamingo64.exe`: 68.684.800 bytes con payload embebido, versión 1.0.11.0,
+  SHA-256 `014B18982BE169DB8B85DDBBC64D0083ADAB920F74F436D08ACA84CC4D1B8287`.
 - **v1.0.5**: asset de 68.644.352 bytes, SHA-256
   `2AB9036EFF69AC3F05630217970883773A2A9F79E895855499C5329A94AAB6DE`, descargado de
   GitHub con el mismo tamaño, versión 1.0.5.0 y hash; arranca en modo demo

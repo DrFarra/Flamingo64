@@ -1281,12 +1281,30 @@ namespace Flamingo64
                 _gameProcess = null;
                 if (log != null) { try { log.Dispose(); } catch { } }
                 Log.Error("Iniciar juego: " + ex);
-                Toast("No se pudo iniciar victory.exe: " + ex.Message, false);
+                // Process.Start falla con un Win32Exception: el número nativo
+                // (1455 = sin memoria comprometible) no está en ex.Message y
+                // el jugador necesita la misma pista que da el código de salida.
+                string hint = StartFailureHint(ex);
+                MessageBox.Show(this,
+                    "No se pudo iniciar victory.exe.\n\n" + ex.Message +
+                    (hint.Length > 0 ? "\n\n" + hint : "") +
+                    "\n\nLog: " + logPath,
+                    "No se pudo iniciar el juego", MessageBoxButton.OK, MessageBoxImage.Error);
+                UpdateUi();
                 return;
             }
             Log.Info("Juego iniciado: " + Paths.VictoryExe + " " + args);
             UpdateUi();
             Toast("Juego iniciado. El primer arranque puede tardar varios minutos.", true);
+        }
+
+        // Un fallo de Process.Start trae el código nativo de Windows en
+        // Win32Exception; se traduce con la misma tabla que el código de salida.
+        static string StartFailureHint(Exception ex)
+        {
+            Win32Exception win32 = ex as Win32Exception;
+            if (win32 == null || win32.NativeErrorCode <= 0) return "";
+            return CrashHint(win32.NativeErrorCode);
         }
 
         static string CrashHint(int code)

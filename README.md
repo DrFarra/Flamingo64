@@ -55,12 +55,13 @@ instancias del launcher se pisen. Si el juego termina con un código de error, m
 último error del registro en lugar de cerrarse sin explicación. La v1.0.10 bloquea lanzar
 otra partida, preparar shaders o cambiar el page file mientras el juego está abierto, y
 traduce los errores más comunes (1455, `device removed`, `out of memory`) a una acción
-concreta.
+concreta. La v1.0.11 aplica esa misma pista cuando Windows ni siquiera puede crear el
+proceso de `victory.exe` por falta de memoria comprometible (error 1455 al iniciar).
 
 ## Descarga y uso
 
 1. Entra en [Releases](https://github.com/DrFarra/Flamingo64/releases/latest) y descarga
-   `Flamingo64.exe` (**v1.0.10** o posterior). De la v1.0.7 a la v1.0.10 se usa un `victory.exe`
+   `Flamingo64.exe` (**v1.0.11** o posterior). De la v1.0.7 a la v1.0.11 se usa un `victory.exe`
    compilado para Zen 5 (AVX-512); si cambias de CPU, usa la v1.0.4, que es genérica.
 2. Ejecútalo. Al no estar firmado, Windows puede mostrar SmartScreen:
    **Más información → Ejecutar de todas formas**.
